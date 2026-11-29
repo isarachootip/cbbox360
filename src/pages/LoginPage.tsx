@@ -18,7 +18,7 @@ import { sanitizeReturnTo } from '../domain/telephony/screenPopSchema';
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
+  const returnTo = sanitizeReturnTo(searchParams.get('returnTo'), '/');
   const { login, pendingTwoFactorUsername, verifyTwoFactor, cancelTwoFactor } = useAuth();
   const { branding } = useTenantRuntime();
   const { showToast } = useToast();

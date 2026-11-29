@@ -27,7 +27,8 @@ export const Sidebar: React.FC = () => {
   const userRole: UserRole = currentUser?.role || 'sysadmin';
   const roleMenus = getMenusByRole(userRole);
 
-  const cdpMenus = roleMenus.filter((m) => m.section === 'CDP');
+  const executiveMenus = roleMenus.filter((m) => m.id === 'menu-dashboard');
+  const cdpMenus = roleMenus.filter((m) => m.section === 'CDP' && m.id !== 'menu-dashboard');
   const activityMenus = roleMenus.filter((m) => m.section === 'ACTIVITY');
   const adminMenus = roleMenus.filter((m) => m.section === 'ADMINISTRATION');
 
@@ -117,6 +118,12 @@ export const Sidebar: React.FC = () => {
 
           {/* Primary Navigation Sections */}
           <div className="flex flex-col gap-4">
+            <SidebarNavSection
+              title="EXECUTIVE"
+              items={executiveMenus}
+              selectedCustomerId={selectedCustomerId}
+              isCollapsed={isSidebarCollapsed}
+            />
             <SidebarNavSection
               title="CDP"
               items={cdpMenus}

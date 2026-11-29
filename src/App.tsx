@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { ToastProvider } from './context/ToastContext';
 import { AuditLogProvider } from './context/AuditLogContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { MenuProvider } from './context/MenuContext';
+import { MenuProvider, useMenu } from './context/MenuContext';
 import { CustomerProvider } from './context/CustomerContext';
 import { TelephonyProvider } from './context/TelephonyContext';
 import { CannedResponseProvider } from './context/CannedResponseContext';
@@ -36,7 +36,11 @@ import { ConnectorsPage } from './pages/ConnectorsPage';
 import { CtiScreenPopPage } from './pages/CtiScreenPopPage';
 import { VoicePage } from './pages/VoicePage';
 import { ConsentPage } from './pages/ConsentPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { ExecutiveDashboardPage } from './pages/ExecutiveDashboardPage';
+import {
+  canAccessExecutiveDashboard,
+  resolveDefaultLandingPath,
+} from './domain/dashboard/dashboardAccess';
 
 // Protected Route Component
 const ProtectedLayout: React.FC = () => {
@@ -65,6 +69,27 @@ const ControlPlaneRoute: React.FC<{ children: React.ReactElement }> = ({ childre
   return children;
 };
 
+const ExecutiveRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const { currentUser } = useAuth();
+  const { hasRoleAccess } = useMenu();
+  const allowed = canAccessExecutiveDashboard(
+    currentUser?.role,
+    hasRoleAccess('/dashboard', currentUser?.role)
+  );
+  if (!allowed) return <Navigate to="/customers" replace />;
+  return children;
+};
+
+const RoleLandingRedirect: React.FC = () => {
+  const { currentUser } = useAuth();
+  const { hasRoleAccess } = useMenu();
+  const target = resolveDefaultLandingPath(
+    currentUser?.role,
+    hasRoleAccess('/dashboard', currentUser?.role)
+  );
+  return <Navigate to={target} replace />;
+};
+
 export const App: React.FC = () => {
   return (
     <ToastProvider>
@@ -86,7 +111,15 @@ export const App: React.FC = () => {
 
                       {/* Protected Routes */}
                       <Route path="/" element={<ProtectedLayout />}>
-                        <Route index element={<Navigate to="/customers" replace />} />
+                        <Route index element={<RoleLandingRedirect />} />
+                        <Route
+                          path="dashboard"
+                          element={
+                            <ExecutiveRoute>
+                              <ExecutiveDashboardPage />
+                            </ExecutiveRoute>
+                          }
+                        />
                         <Route path="crm" element={<CtiScreenPopPage />} />
                         <Route path="customers" element={<CustomerListPage />} />
                         <Route path="customers/:id" element={<Customer360Page />} />

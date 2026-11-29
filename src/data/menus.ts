@@ -1,7 +1,19 @@
 import { MenuItemConfig } from '../types';
 
 export const initialMenuItems: MenuItemConfig[] = [
-  // ================= CDP SECTION =================
+  // ================= EXECUTIVE / CDP SECTION =================
+  {
+    id: 'menu-dashboard',
+    name: 'Executive Dashboard',
+    path: '/dashboard',
+    activeMatch: '/dashboard',
+    icon: 'BarChart3',
+    section: 'CDP',
+    order: 0,
+    isSystem: true,
+    description: 'ศูนย์ภาพรวมผู้บริหาร: KPI ยอดขาย, SLA, Omnichannel, ลูกค้า และสินเชื่อ',
+    allowedRoles: ['sysadmin', 'admin', 'supervisor'],
+  },
   {
     id: 'menu-customer360',
     name: 'Customer 360',

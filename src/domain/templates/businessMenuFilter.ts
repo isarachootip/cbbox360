@@ -20,10 +20,12 @@ interface FilterMenusParams {
   overrides?: BusinessMenuOverrides;
 }
 
+const ALWAYS_VISIBLE_SYSTEM_MENU_IDS = new Set<string>(['menu-dashboard']);
+
 /**
  * Filters operational (`CDP` / `ACTIVITY`) system menus according to the active business's
- * recommendedMenus plus any per-business Admin overrides, while keeping `ADMINISTRATION`
- * and custom menus governed purely by role permissions.
+ * recommendedMenus plus any per-business Admin overrides, while keeping `ADMINISTRATION`,
+ * Executive Dashboard, and custom menus governed by role permissions (and explicit overrides).
  */
 export const filterMenusForBusiness = ({
   menus,
@@ -44,6 +46,7 @@ export const filterMenusForBusiness = ({
       if (menu.section === 'ADMINISTRATION' || !menu.isSystem) return true;
       if (forceEnabled.has(menu.id)) return true;
       if (forceDisabled.has(menu.id)) return false;
+      if (ALWAYS_VISIBLE_SYSTEM_MENU_IDS.has(menu.id)) return true;
       return preset ? recommended.has(menu.id) : true;
     })
     .sort((a, b) => a.order - b.order);

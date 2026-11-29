@@ -59,4 +59,22 @@ describe('businessMenuFilter — dynamic Sidebar menus per business', () => {
     });
     expect(hospVisible.map((m) => m.id)).not.toContain('menu-pipeline');
   });
+
+  it('shows Executive Dashboard across templates for executive roles and hides it for SF_1', () => {
+    const supVisible = filterMenusForBusiness({
+      menus: initialMenuItems,
+      role: 'supervisor',
+      activeBusiness: 'contact_center',
+      presets: businessTemplates,
+    });
+    expect(supVisible.map((m) => m.id)).toContain('menu-dashboard');
+
+    const agentVisible = filterMenusForBusiness({
+      menus: initialMenuItems,
+      role: 'SF_1',
+      activeBusiness: 'b2b_wholesale',
+      presets: businessTemplates,
+    });
+    expect(agentVisible.map((m) => m.id)).not.toContain('menu-dashboard');
+  });
 });
