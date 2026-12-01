@@ -6,9 +6,11 @@ import {
   CheckCircle2,
   Headphones,
   ExternalLink,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useTelephony } from '../../context/TelephonyContext';
+import { VoiceAgentAssistDrawer } from './VoiceAgentAssistDrawer';
 import { useCustomer } from '../../context/CustomerContext';
 import { useAuth } from '../../context/AuthContext';
 import { useBot } from '../../context/BotContext';
@@ -19,7 +21,13 @@ import { focusOrReopenPbxWindow } from '../../hooks/useClickToCall';
 
 export const GlobalActiveCallBar: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { activeCall, completeActiveCall, dismissActiveCall } = useTelephony();
+  const {
+    activeCall,
+    completeActiveCall,
+    dismissActiveCall,
+    liveAssist,
+    setIsAssistOpen,
+  } = useTelephony();
   const { customers, addTicket } = useCustomer();
   const { currentUser } = useAuth();
   const { settings } = useBot();
@@ -149,6 +157,26 @@ export const GlobalActiveCallBar: React.FC = () => {
             <ExternalLink className="w-3 h-3" />
             <span>เปิดแท็บ WebPhone</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAssistOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-brand/40 hover:bg-bg-subtle text-[11px] font-semibold text-brand transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-3 h-3" />
+            <span>AI Assist</span>
+            {liveAssist && (
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  liveAssist.sentiment.shouldAlertSupervisor
+                    ? 'bg-rose-500 animate-pulse'
+                    : liveAssist.sentiment.emotion === 'anxious'
+                    ? 'bg-amber-500'
+                    : 'bg-emerald-500'
+                }`}
+              />
+            )}
+          </button>
         </div>
 
         <form onSubmit={handleSaveSummary} className="flex items-center gap-2 flex-1 lg:max-w-xl">
@@ -186,6 +214,7 @@ export const GlobalActiveCallBar: React.FC = () => {
           </button>
         </form>
       </div>
+      <VoiceAgentAssistDrawer />
     </div>
   );
 };

@@ -1,0 +1,97 @@
+import type { HospitalDoctorEntry, InsuranceCoverageGuide } from '../types';
+
+export const HOSPITAL_DOCTORS: readonly HospitalDoctorEntry[] = [
+  {
+    id: 'doc-pk-heart-01',
+    name: 'นพ.กิตติพงศ์ วงศ์เวช',
+    specialty: 'อายุรศาสตร์โรคหัวใจ',
+    department: 'ศูนย์หัวใจ (Heart Center)',
+    siteId: 'phuket_dibuk',
+    schedule: 'จ.–ศ. 08:30–16:00 น. (ชั้น 3 อาคารหลัก)',
+    transferExt: '3101',
+    coordinatorName: 'พยาบาลประสานงานศูนย์หัวใจ',
+    keywords: ['หัวใจ', 'แน่นหน้าอก', 'ตรวจสุขภาพหัวใจ', 'กิตติพงศ์', 'heart', 'cardio'],
+  },
+  {
+    id: 'doc-pk-opd-02',
+    name: 'พญ.ปิยะนุช รัตนากร',
+    specialty: 'อายุรกรรมทั่วไป',
+    department: 'แผนกผู้ป่วยนอก (OPD)',
+    siteId: 'phuket_dibuk',
+    schedule: 'ทุกวัน 08:00–17:00 น. (ชั้น 1)',
+    transferExt: '1102',
+    coordinatorName: 'หัวหน้าเวรแผนก OPD ภูเก็ต',
+    keywords: ['อายุรกรรม', 'opd', 'ไข้', 'ผลตรวจเลือด', 'ปิยะนุช', 'ตรวจทั่วไป'],
+  },
+  {
+    id: 'doc-pk-ped-03',
+    name: 'พญ.พิมพ์ชนก อรุณสวัสดิ์',
+    specialty: 'กุมารเวชศาสตร์',
+    department: 'ศูนย์กุมารเวช (Pediatrics)',
+    siteId: 'phuket_dibuk',
+    schedule: 'จ.–ส. 09:00–18:00 น. (ดีบุก/ภูเก็ต)',
+    transferExt: '2205',
+    coordinatorName: 'ผู้ประสานงานศูนย์เด็ก',
+    keywords: ['เด็ก', 'กุมาร', 'วัคซีน', 'พิมพ์ชนก', 'pediatric'],
+  },
+  {
+    id: 'doc-sr-ortho-01',
+    name: 'พญ.สุกัญญา เลิศวิไล',
+    specialty: 'ศัลยศาสตร์ออร์โธปิดิกส์ (กระดูกและข้อ)',
+    department: 'ศูนย์กระดูกและข้อ (Orthopedics)',
+    siteId: 'siriroj',
+    schedule: 'อ.–อา. 09:00–16:30 น. (สิริโรจน์ ชั้น 2)',
+    transferExt: '4201',
+    coordinatorName: 'พยาบาลประสานงานศูนย์กระดูก สิริโรจน์',
+    keywords: ['กระดูก', 'ข้อเข่า', 'ผ่าตัดเข่า', 'ปวดหลัง', 'สุกัญญา', 'ortho'],
+  },
+  {
+    id: 'doc-sr-obgyn-02',
+    name: 'นพ.วรพล จันทร์กระจ่าง',
+    specialty: 'สูตินรีเวชกรรม',
+    department: 'ศูนย์สุขภาพสตรี (OB-GYN)',
+    siteId: 'siriroj',
+    schedule: 'จ.–ศ. 09:00–17:00 น. (สิริโรจน์ ชั้น 3)',
+    transferExt: '4308',
+    coordinatorName: 'ผู้ประสานงานศูนย์สุขภาพสตรี สิริโรจน์',
+    keywords: ['ฝากครรภ์', 'สูติ', 'นรีเวช', 'วรพล', 'obgyn'],
+  },
+];
+
+export const INSURANCE_COVERAGE_GUIDES: readonly InsuranceCoverageGuide[] = [
+  {
+    id: 'cov-private-ins',
+    name: 'ประกันสุขภาพเอกชน (AIA / Bupa / Allianz / Prudential)',
+    eligibilitySummary: 'ตรวจสอบสิทธิ Fax Claim และวงเงิน OPD/IPD ล่วงหน้าได้ทุกสาขา',
+    requiredDocuments: ['บัตรประชาชน หรือ หนังสือเดินทาง', 'บัตรประกันสุขภาพ / กรมธรรม์'],
+    serviceSteps: [
+      'ขอชื่อ-สกุล วันเกิด และชื่อบริษัทประกันเพื่อเช็กสิทธิ์ในระบบเบื้องต้น',
+      'แจ้งผู้ป่วยยื่นบัตรประกันที่เคาน์เตอร์ลงทะเบียนชั้น 1 ก่อนพบแพทย์ 15 นาที',
+      'กรณีผ่าตัด/หัตถการใหญ่ แนะนำยื่น Pre-authorization ล่วงหน้า 3–5 วันทำการ',
+    ],
+    keywords: ['ประกันสุขภาพ', 'ประกันชีวิต', 'aia', 'bupa', 'allianz', 'fax claim', 'วงเงิน', 'เคลม'],
+  },
+  {
+    id: 'cov-sso',
+    name: 'สิทธิประกันสังคม (SSO)',
+    eligibilitySummary: 'ใช้สิทธิได้ตามโรงพยาบาลตามบัตร หรือกรณีฉุกเฉินวิกฤต (UCEP)',
+    requiredDocuments: ['บัตรประชาชนตัวจริง'],
+    serviceSteps: [
+      'ตรวจสอบสถานพยาบาลตามสิทธิของผู้ป่วยก่อนนัดหมาย',
+      'กรณีฉุกเฉินวิกฤต แจ้งสิทธิ UCEP 72 ชั่วโมงแรกโดยไม่เสียค่าใช้จ่าย',
+      'กรณีตรวจนอกสิทธิ แจ้งประมาณการค่าใช้จ่ายเบื้องต้นให้ผู้ป่วยทราบก่อนยืนยันนัด',
+    ],
+    keywords: ['ประกันสังคม', 'sso', 'ฉุกเฉิน', 'ucep'],
+  },
+  {
+    id: 'cov-corp',
+    name: 'สิทธิ์คู่สัญญาองค์กร (Corporate Contract)',
+    eligibilitySummary: 'ส่วนลดค่าห้อง ค่ายา และตรวจสุขภาพประจำปีตามสัญญาบริษัท',
+    requiredDocuments: ['บัตรประชาชน', 'บัตรพนักงาน หรือ หนังสือส่งตัวจากบริษัท'],
+    serviceSteps: [
+      'สอบถามชื่อบริษัทเพื่อตรวจสอบรหัสคู่สัญญาในระบบ',
+      'แนะนำให้นำบัตรพนักงานหรือหนังสือส่งตัวมาแสดงในวันรับบริการ',
+    ],
+    keywords: ['บริษัท', 'องค์กร', 'คู่สัญญา', 'corporate', 'ตรวจสุขภาพประจำปี'],
+  },
+];

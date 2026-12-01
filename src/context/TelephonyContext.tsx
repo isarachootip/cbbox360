@@ -19,10 +19,11 @@ import {
 import { useCustomer } from './CustomerContext';
 import { useAuth } from './AuthContext';
 import { useTenantRuntime } from '../../core/client/providers/TenantRuntimeContext';
+import { useLiveCallAssist, type LiveCallAssistState } from '../hooks/useLiveCallAssist';
 
 export type RegisterOutboundCallInput = CreateOutboundCallInput;
 
-interface TelephonyContextType {
+interface TelephonyContextType extends LiveCallAssistState {
   callLogs: CallLogRecord[];
   activeCall: CallLogRecord | null;
   registerScreenPopCall: (
@@ -54,6 +55,7 @@ export const TelephonyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const { tenantId, isLoaded } = useTenantRuntime();
   const [callLogs, setCallLogs] = useState<CallLogRecord[]>(() => loadStoredCallLogs('default'));
   const [activeCall, setActiveCall] = useState<CallLogRecord | null>(null);
+  const liveAssistState = useLiveCallAssist();
 
   useEffect(() => {
     const local = loadStoredCallLogs(tenantId);
@@ -160,8 +162,9 @@ export const TelephonyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         );
       }
       setActiveCall(null);
+      liveAssistState.resetLiveAssist();
     },
-    [activeCall, addTimelineEvent, agentName]
+    [activeCall, addTimelineEvent, agentName, liveAssistState]
   );
 
   const dismissActiveCall = useCallback(() => {
@@ -177,7 +180,8 @@ export const TelephonyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
     );
     setActiveCall(null);
-  }, [activeCall]);
+    liveAssistState.resetLiveAssist();
+  }, [activeCall, liveAssistState]);
 
   const addAnalyzedCallLog = useCallback(
     (record: CallLogRecord) => {
@@ -253,6 +257,7 @@ export const TelephonyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addAnalyzedCallLog,
         saveCallAiAnalysis,
         markCallHodReviewed,
+        ...liveAssistState,
       }}
     >
       {children}
