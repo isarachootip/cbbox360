@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Settings, Sparkles, ShieldCheck, PhoneCall, Bot } from 'lucide-react';
+import { Settings, Sparkles, ShieldCheck, PhoneCall, Bot, Mic } from 'lucide-react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { KpiTile } from '../components/common/KpiTile';
 import { StatusBadge } from '../components/common/StatusBadge';
@@ -10,11 +10,12 @@ import { CallQaDashboardPanel } from '../components/telephony/CallQaDashboardPan
 import { CallSummaryDrawer } from '../components/telephony/CallSummaryDrawer';
 import { CallAiAnalyzeModal } from '../components/telephony/CallAiAnalyzeModal';
 import { HospitalChatbotPanel } from '../components/telephony/HospitalChatbotPanel';
+import { VoicebotIvrPanel } from '../components/telephony/VoicebotIvrPanel';
 import { useTelephony } from '../context/TelephonyContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-type VoiceViewTab = 'cti' | 'qa' | 'chatbot';
+type VoiceViewTab = 'cti' | 'qa' | 'chatbot' | 'voicebot';
 
 export const VoicePage: React.FC = () => {
   const navigate = useNavigate();
@@ -133,6 +134,18 @@ export const VoicePage: React.FC = () => {
           <Bot className="w-3.5 h-3.5" />
           <span>AI Chatbot 24 ชม. (จองนัด & FAQ)</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('voicebot')}
+          className={`py-2.5 border-b-2 inline-flex items-center gap-1.5 transition-colors ${
+            activeTab === 'voicebot'
+              ? 'border-brand text-brand'
+              : 'border-transparent text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          <Mic className="w-3.5 h-3.5" />
+          <span>AI Voicebot (Smart IVR หลายภาษา)</span>
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4 max-w-[1640px] w-full mx-auto">
@@ -172,8 +185,10 @@ export const VoicePage: React.FC = () => {
             onOpenDrawer={(call) => setSelectedCallId(call.id)}
             onOpenAnalyzeModal={() => setIsAnalyzeModalOpen(true)}
           />
-        ) : (
+        ) : activeTab === 'chatbot' ? (
           <HospitalChatbotPanel />
+        ) : (
+          <VoicebotIvrPanel onTriggerScreenPop={handleTriggerScreenPop} />
         )}
       </div>
 

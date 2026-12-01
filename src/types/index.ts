@@ -60,6 +60,14 @@ export type {
   ChatbotMessageTurn,
   ChatbotReplyPayload,
 } from './chatbotBooking';
+export type {
+  VoicebotLanguage,
+  VoicebotIntent,
+  VoicebotActionType,
+  HisPatientSummary,
+  VoicebotRoutingDecision,
+  VoicebotCallSessionLog,
+} from './voicebot';
 export type TierType = 'MEMBER' | 'SILVER' | 'GOLD' | 'PLATINUM';
 export type CreditGrade = 'A' | 'B' | 'C' | 'D';
 export type ChannelType = 'LINE' | 'Facebook' | '3CX' | 'Web form' | 'Sales rep' | 'Email';
