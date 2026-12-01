@@ -29,6 +29,19 @@ export type {
   PbxClickToCallConfig,
   OutboundCallPayload,
 } from './telephony';
+export type {
+  HospitalSiteId,
+  CallSentiment,
+  CallQaRiskLevel,
+  CallQaCriterionKey,
+  CallTranscriptTurn,
+  CallChecklist,
+  CallQaCriterionResult,
+  CallHodReview,
+  CallAiAnalysis,
+  HospitalCallPreset,
+  CallQaDashboardStats,
+} from './voiceAi';
 export type TierType = 'MEMBER' | 'SILVER' | 'GOLD' | 'PLATINUM';
 export type CreditGrade = 'A' | 'B' | 'C' | 'D';
 export type ChannelType = 'LINE' | 'Facebook' | '3CX' | 'Web form' | 'Sales rep' | 'Email';

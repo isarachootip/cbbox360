@@ -1,13 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { PhoneIncoming, PhoneOutgoing, ExternalLink } from 'lucide-react';
+import { PhoneIncoming, PhoneOutgoing, ExternalLink, Sparkles } from 'lucide-react';
 import type { CallLogRecord, CallLogStatus } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
 import { ClickToCallButton } from '../common/ClickToCallButton';
+import { CallRiskBadge } from './CallQaStatusIndicator';
 
 interface CallHistoryTableProps {
   callLogs: CallLogRecord[];
   onReopenScreenPop: (phone: string, ext?: string, callId?: string) => void;
+  onOpenAiDrawer?: (call: CallLogRecord) => void;
 }
 
 const mapCallStatusBadge = (status: CallLogStatus): { status: string; label: string } => {
@@ -24,6 +26,7 @@ const mapCallStatusBadge = (status: CallLogStatus): { status: string; label: str
 export const CallHistoryTable: React.FC<CallHistoryTableProps> = ({
   callLogs,
   onReopenScreenPop,
+  onOpenAiDrawer,
 }) => {
   return (
     <div className="bg-white border border-border rounded-card shadow-card overflow-hidden">
@@ -42,6 +45,7 @@ export const CallHistoryTable: React.FC<CallHistoryTableProps> = ({
               <th className="py-2.5 px-4">เบอร์โทร / Ext</th>
               <th className="py-2.5 px-4">ลูกค้า / ผู้ติดต่อ</th>
               <th className="py-2.5 px-4">สรุปการสนทนา</th>
+              <th className="py-2.5 px-4">AI QA / ความเสี่ยง</th>
               <th className="py-2.5 px-4">สถานะ</th>
               <th className="py-2.5 px-4 text-right">การจัดการ</th>
             </tr>
@@ -107,11 +111,34 @@ export const CallHistoryTable: React.FC<CallHistoryTableProps> = ({
                   </td>
 
                   <td className="py-3 px-4 whitespace-nowrap">
+                    {log.aiAnalysis ? (
+                      <div className="space-y-0.5">
+                        <div className="font-mono font-bold text-text-primary">
+                          {log.aiAnalysis.qaScore}/100
+                        </div>
+                        <CallRiskBadge riskLevel={log.aiAnalysis.riskLevel} compact />
+                      </div>
+                    ) : (
+                      <span className="text-text-secondary text-[11px]">รอวิเคราะห์</span>
+                    )}
+                  </td>
+
+                  <td className="py-3 px-4 whitespace-nowrap">
                     <StatusBadge status={badge.status} label={badge.label} />
                   </td>
 
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5">
+                      {log.aiAnalysis && onOpenAiDrawer && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenAiDrawer(log)}
+                          className="px-2.5 py-1 border border-brand/40 hover:bg-bg-subtle rounded-lg text-[11px] font-semibold text-brand inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3 h-3" />
+                          <span>AI Summary</span>
+                        </button>
+                      )}
                       <ClickToCallButton
                         phone={log.phone}
                         fullPhone={log.normalizedPhone}

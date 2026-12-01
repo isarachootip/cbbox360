@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import type { CallLogRecord, CtiScreenPopQuery, CustomerPhoneMatch } from '../types';
+import type {
+  CallAiAnalysis,
+  CallLogRecord,
+  CallTranscriptTurn,
+  CtiScreenPopQuery,
+  CustomerPhoneMatch,
+} from '../types';
 import {
   buildCallTimelineEvent,
   createOutboundCallRecord,
@@ -31,6 +37,13 @@ interface TelephonyContextType {
   ) => void;
   completeActiveCall: (summary: string) => void;
   dismissActiveCall: () => void;
+  addAnalyzedCallLog: (record: CallLogRecord) => void;
+  saveCallAiAnalysis: (
+    callLogId: string,
+    analysis: CallAiAnalysis,
+    transcript?: CallTranscriptTurn[]
+  ) => void;
+  markCallHodReviewed: (callLogId: string, reviewerName: string, note?: string) => void;
 }
 
 const TelephonyContext = createContext<TelephonyContextType | undefined>(undefined);
@@ -166,6 +179,67 @@ export const TelephonyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setActiveCall(null);
   }, [activeCall]);
 
+  const addAnalyzedCallLog = useCallback(
+    (record: CallLogRecord) => {
+      setCallLogs((prev) => [record, ...prev]);
+      if (record.customerId && record.aiAnalysis) {
+        addTimelineEvent(
+          buildCallTimelineEvent(record, record.customerId, record.aiAnalysis.summary, record.agentName)
+        );
+      }
+    },
+    [addTimelineEvent]
+  );
+
+  const saveCallAiAnalysis = useCallback(
+    (callLogId: string, analysis: CallAiAnalysis, transcript?: CallTranscriptTurn[]) => {
+      let targetLog: CallLogRecord | undefined;
+      setCallLogs((prev) =>
+        prev.map((log) => {
+          if (log.id !== callLogId) return log;
+          const updated: CallLogRecord = {
+            ...log,
+            summary: analysis.summary,
+            transcript: transcript ?? log.transcript,
+            aiAnalysis: analysis,
+          };
+          targetLog = updated;
+          return updated;
+        })
+      );
+      if (targetLog?.customerId) {
+        addTimelineEvent(
+          buildCallTimelineEvent(targetLog, targetLog.customerId, analysis.summary, targetLog.agentName)
+        );
+      }
+    },
+    [addTimelineEvent]
+  );
+
+  const markCallHodReviewed = useCallback(
+    (callLogId: string, reviewerName: string, note?: string) => {
+      setCallLogs((prev) =>
+        prev.map((log) =>
+          log.id === callLogId && log.aiAnalysis
+            ? {
+                ...log,
+                aiAnalysis: {
+                  ...log.aiAnalysis,
+                  hodReview: {
+                    reviewed: true,
+                    reviewerName,
+                    reviewedAt: new Date().toISOString(),
+                    note: note?.trim() || 'ตรวจสอบแล้วโดย HOD',
+                  },
+                },
+              }
+            : log
+        )
+      );
+    },
+    []
+  );
+
   return (
     <TelephonyContext.Provider
       value={{
@@ -176,6 +250,9 @@ export const TelephonyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         attachCustomerToActiveCall,
         completeActiveCall,
         dismissActiveCall,
+        addAnalyzedCallLog,
+        saveCallAiAnalysis,
+        markCallHodReviewed,
       }}
     >
       {children}

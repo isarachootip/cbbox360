@@ -1,4 +1,5 @@
 import type { Customer } from './index';
+import type { CallAiAnalysis, CallTranscriptTurn, HospitalSiteId } from './voiceAi';
 
 export type CallDirection = 'inbound' | 'outbound';
 export type CallLogStatus = 'Active' | 'Completed' | 'Missed';
@@ -55,4 +56,8 @@ export interface CallLogRecord {
   agentName: string;
   dialUrl?: string;
   startedAtMs?: number;
+  siteId?: HospitalSiteId;
+  department?: string;
+  transcript?: CallTranscriptTurn[];
+  aiAnalysis?: CallAiAnalysis;
 }

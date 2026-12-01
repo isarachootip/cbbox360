@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CallLogRecord, CtiScreenPopQuery, CustomerPhoneMatch, TimelineEvent } from '../../types';
 import { initialCallLogs } from '../../data/callLogs';
+import { callAiAnalysisSchema, callTranscriptTurnSchema } from './callQaEngine';
 
 export interface CreateOutboundCallInput {
   displayPhone: string;
@@ -31,6 +32,10 @@ const callLogRecordSchema = z.object({
   agentName: z.string(),
   dialUrl: z.string().optional(),
   startedAtMs: z.number().optional(),
+  siteId: z.enum(['phuket_dibuk', 'siriroj']).optional(),
+  department: z.string().optional(),
+  transcript: z.array(callTranscriptTurnSchema).optional(),
+  aiAnalysis: callAiAnalysisSchema.optional(),
 });
 
 const callLogArraySchema = z.array(callLogRecordSchema);
