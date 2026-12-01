@@ -8,6 +8,7 @@ import connectorRoutes from './connectorRoutes.js';
 import auditLogRoutes from './auditLogRoutes.js';
 import aiRoutes from './aiRoutes.js';
 import voiceAiRoutes from './voiceAiRoutes.js';
+import chatbotBookingRoutes from './chatbotBookingRoutes.js';
 import authRoutes from './authRoutes.js';
 import userRoutes from './userRoutes.js';
 import customerRoutes from './customerRoutes.js';
@@ -55,6 +56,7 @@ router.use('/connectors', requireAuth, requireRole('sysadmin', 'admin'), connect
 router.use('/audit-logs', requireAuth, bindActor, auditLogRoutes);
 router.use('/ai', requireAuth, bindActor, aiRoutes);
 router.use('/voice-ai', requireAuth, bindActor, voiceAiRoutes);
+router.use('/chatbot/hospital', requireAuth, bindActor, chatbotBookingRoutes);
 router.use('/customers', requireAuth, customerRoutes);
 router.use('/customers', requireAuth, industryProfileRoutes);
 router.use('/cases', requireAuth, caseRoutes);

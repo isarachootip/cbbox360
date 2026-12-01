@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Settings, Sparkles, ShieldCheck, PhoneCall } from 'lucide-react';
+import { Settings, Sparkles, ShieldCheck, PhoneCall, Bot } from 'lucide-react';
 import { PageHeader } from '../components/layout/PageHeader';
 import { KpiTile } from '../components/common/KpiTile';
 import { StatusBadge } from '../components/common/StatusBadge';
@@ -9,11 +9,12 @@ import { CallHistoryTable } from '../components/telephony/CallHistoryTable';
 import { CallQaDashboardPanel } from '../components/telephony/CallQaDashboardPanel';
 import { CallSummaryDrawer } from '../components/telephony/CallSummaryDrawer';
 import { CallAiAnalyzeModal } from '../components/telephony/CallAiAnalyzeModal';
+import { HospitalChatbotPanel } from '../components/telephony/HospitalChatbotPanel';
 import { useTelephony } from '../context/TelephonyContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
-type VoiceViewTab = 'cti' | 'qa';
+type VoiceViewTab = 'cti' | 'qa' | 'chatbot';
 
 export const VoicePage: React.FC = () => {
   const navigate = useNavigate();
@@ -120,6 +121,18 @@ export const VoicePage: React.FC = () => {
             </span>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('chatbot')}
+          className={`py-2.5 border-b-2 inline-flex items-center gap-1.5 transition-colors ${
+            activeTab === 'chatbot'
+              ? 'border-brand text-brand'
+              : 'border-transparent text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          <Bot className="w-3.5 h-3.5" />
+          <span>AI Chatbot 24 ชม. (จองนัด & FAQ)</span>
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4 max-w-[1640px] w-full mx-auto">
@@ -153,12 +166,14 @@ export const VoicePage: React.FC = () => {
               onOpenAiDrawer={(call) => setSelectedCallId(call.id)}
             />
           </>
-        ) : (
+        ) : activeTab === 'qa' ? (
           <CallQaDashboardPanel
             callLogs={callLogs}
             onOpenDrawer={(call) => setSelectedCallId(call.id)}
             onOpenAnalyzeModal={() => setIsAnalyzeModalOpen(true)}
           />
+        ) : (
+          <HospitalChatbotPanel />
         )}
       </div>
 

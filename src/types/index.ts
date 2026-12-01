@@ -52,6 +52,14 @@ export type {
   LiveAssistResult,
   CallTransferResult,
 } from './voiceAssist';
+export type {
+  ChatbotIntent,
+  ChatbotAppointmentStatus,
+  ChatbotAppointmentRecord,
+  ChatbotSessionContext,
+  ChatbotMessageTurn,
+  ChatbotReplyPayload,
+} from './chatbotBooking';
 export type TierType = 'MEMBER' | 'SILVER' | 'GOLD' | 'PLATINUM';
 export type CreditGrade = 'A' | 'B' | 'C' | 'D';
 export type ChannelType = 'LINE' | 'Facebook' | '3CX' | 'Web form' | 'Sales rep' | 'Email';

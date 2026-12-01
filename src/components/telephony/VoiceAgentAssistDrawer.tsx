@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import { requestCallTransfer } from '../../services/voiceAssistApi';
 import { requestVoiceCallAnalysis } from '../../services/voiceAiApi';
 import { VoiceAssistDirectoryTab } from './VoiceAssistDirectoryTab';
+import { ChatbotContextBridgeCard } from './ChatbotContextBridgeCard';
 
 type AssistTab = 'live' | 'directory';
 
@@ -151,6 +152,11 @@ export const VoiceAgentAssistDrawer: React.FC = () => {
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4 text-xs">
           {activeTab === 'live' ? (
             <>
+              <ChatbotContextBridgeCard
+                phone={activeCall.phone}
+                customerId={activeCall.customerId}
+              />
+
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold text-text-secondary">
                   จำลองคำพูดผู้โทร (Live STT Simulator)

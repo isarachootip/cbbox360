@@ -4,6 +4,7 @@ import type { CallLogRecord } from '../../types';
 import { getHospitalSiteLabel } from '../../domain/telephony/callQaEngine';
 import { CallRiskBadge, CallSentimentBadge } from './CallQaStatusIndicator';
 import { CallQaTabContent } from './CallQaTabContent';
+import { ChatbotContextBridgeCard } from './ChatbotContextBridgeCard';
 
 interface CallSummaryDrawerProps {
   call: CallLogRecord | null;
@@ -87,6 +88,8 @@ export const CallSummaryDrawer: React.FC<CallSummaryDrawerProps> = ({
         <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4 text-xs">
           {activeTab === 'summary' && (
             <>
+              <ChatbotContextBridgeCard phone={call.phone} customerId={call.customerId} />
+
               <div className="p-3.5 rounded-xl bg-bg-subtle border border-border space-y-1.5">
                 <div className="font-bold text-text-primary">บันทึกการโทรอัตโนมัติ (Call Notes)</div>
                 <p className="text-text-primary leading-relaxed">{aiAnalysis.summary}</p>
