@@ -3,6 +3,7 @@
  */
 import { hisConnectorManifest } from './his-connector/manifest.js';
 import { insuranceCoreConnectorManifest } from './insurance-core/manifest.js';
+import { aiHubConnectorManifest } from './ai-hub/manifest.js';
 
 const connectors = new Map();
 
@@ -26,3 +27,4 @@ export const listEntitledConnectors = async (tenantId, isEnabledFn) => {
 
 registerConnector(hisConnectorManifest);
 registerConnector(insuranceCoreConnectorManifest);
+registerConnector(aiHubConnectorManifest);

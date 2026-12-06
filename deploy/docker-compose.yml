@@ -41,6 +41,29 @@ services:
       CB360_PRELOAD_DOMAIN: ${CB360_PRELOAD_DOMAIN:-}
       CB360_LICENSED_ENTITLEMENTS: ${CB360_LICENSED_ENTITLEMENTS:-}
       CB360_DISABLED_ENTITLEMENTS: ${CB360_DISABLED_ENTITLEMENTS:-}
+      # Standalone AI Hub Plugin Connector (Online Gemini or On-Premise vLLM/Ollama)
+      AI_HUB_URL: ${AI_HUB_URL:-http://ai-hub:4100}
+      AI_HUB_API_KEY: ${AI_HUB_API_KEY:-aihub_dev_default}
+      AI_HUB_PACK_ID: ${AI_HUB_PACK_ID:-hospital}
+
+  ai-hub:
+    image: ${AI_HUB_IMAGE:-ghcr.io/isarachootip/cb360-ai-hub:latest}
+    build:
+      context: ..
+      dockerfile: ai-hub/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${AI_HUB_PORT:-4100}:4100"
+    environment:
+      NODE_ENV: production
+      AI_HUB_PORT: 4100
+      AI_HUB_PROVIDER: ${AI_HUB_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AI_HUB_GEMINI_MODEL: ${AI_HUB_GEMINI_MODEL:-gemini-2.5-flash}
+      # On-Premise Local GPU (vLLM / Ollama) — set AI_HUB_PROVIDER=openai_compatible
+      AI_HUB_LOCAL_BASE_URL: ${AI_HUB_LOCAL_BASE_URL:-}
+      AI_HUB_LOCAL_MODEL: ${AI_HUB_LOCAL_MODEL:-scb10x/llama3.1-typhoon2-8b-instruct}
+      AI_HUB_API_KEYS_JSON: ${AI_HUB_API_KEYS_JSON:-}
 
 volumes:
   cb360_pgdata:

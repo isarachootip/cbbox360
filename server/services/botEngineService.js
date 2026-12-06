@@ -3,6 +3,7 @@ import { defaultBotSettings } from '../config/defaultBotSettings.js';
 import { generateGeminiReply } from './geminiService.js';
 import { findServerRelevantKm } from './aiAssistantService.js';
 import { isWithinBusinessHours } from '../utils/timeHelpers.js';
+import { aiHubConnectorManifest } from '../../connectors/ai-hub/manifest.js';
 
 let botSettings = { ...defaultBotSettings };
 
@@ -132,6 +133,30 @@ export const matchBotReply = async (
     }
     if (welcomeText) {
       return { replyText: welcomeText, type: 'welcome' };
+    }
+  }
+
+  // 3.5 Pluggable AI Hub Service (when AI_HUB_URL is configured; auto-fallback if circuit open/down)
+  if ((process.env.AI_HUB_URL || '').trim()) {
+    const hubRes = await aiHubConnectorManifest.chatRespond({
+      message: text,
+      history: (recentMessages || []).slice(-10).map((m) => ({
+        role: m.sender === 'customer' ? 'user' : 'assistant',
+        text: String(m.text || ''),
+      })),
+      customerContext: { name: customerName },
+      knowledgeItems: botSettings.knowledgeItems || [],
+    });
+
+    if (hubRes.ok && hubRes.data?.replyText) {
+      return {
+        replyText: hubRes.data.replyText,
+        type: hubRes.data.fastPath ? 'ai_hub_fastpath' : 'ai_hub',
+        isAi: true,
+        isOffHours,
+        provider: hubRes.data.provider,
+        latencyMs: hubRes.data.latencyMs,
+      };
     }
   }
 

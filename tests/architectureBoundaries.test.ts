@@ -97,9 +97,31 @@ describe('Phase 3 Architecture Boundaries & Zero Industry Coupling in Core', () 
     const creditManifestPath = path.join(ROOT, 'modules/credit-sales/manifest.js');
     const hisConnectorPath = path.join(ROOT, 'connectors/his-connector/manifest.js');
     const insConnectorPath = path.join(ROOT, 'connectors/insurance-core/manifest.js');
+    const aiHubConnectorPath = path.join(ROOT, 'connectors/ai-hub/manifest.js');
 
     expect(fs.existsSync(creditManifestPath)).toBe(true);
     expect(fs.existsSync(hisConnectorPath)).toBe(true);
     expect(fs.existsSync(insConnectorPath)).toBe(true);
+    expect(fs.existsSync(aiHubConnectorPath)).toBe(true);
+  });
+
+  it('ensures standalone ai-hub/ service has ZERO imports from CB360 src/, server/, core/, modules/, or connectors/', () => {
+    const aiHubFiles = walkSourceFiles(path.join(ROOT, 'ai-hub/src'));
+    expect(aiHubFiles.length).toBeGreaterThan(5);
+
+    const forbiddenCb360Import = /from\s+['"][^'"]*\.\.\/.*(src|server|core|modules|connectors)\//i;
+    const violations: string[] = [];
+    for (const file of aiHubFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      const lines = content.split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (forbiddenCb360Import.test(line)) {
+          const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+          violations.push(`${rel}:${idx + 1}: ${line.trim()}`);
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
   });
 });
