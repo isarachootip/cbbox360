@@ -8,20 +8,18 @@ import {
   sendLinePush,
 } from '../services/lineService.js';
 import { getWebhookDiagnostics } from '../services/lineWebhookDiagnostics.js';
-import { getBotSettings } from '../services/botEngineService.js';
-import { getActiveGeminiModel } from '../services/geminiService.js';
+import { aiGateway } from '../services/aiGateway.js';
 import { env } from '../config/env.js';
 
 const router = Router();
 
-const buildDiagnosticsPayload = () => {
+const buildDiagnosticsPayload = async () => {
   const hasChannelSecret = Boolean(getCachedLineChannelSecret() || env.LINE_CHANNEL_SECRET);
-  const botCfg = getBotSettings();
-  const geminiConfigured = Boolean(botCfg?.geminiApiKey || env.GEMINI_API_KEY || process.env.GEMINI_API_KEY);
+  const aiStatus = await aiGateway.getStatus();
   return {
     hasChannelSecret,
-    geminiConfigured,
-    geminiModel: getActiveGeminiModel(),
+    geminiConfigured: aiStatus.configured,
+    geminiModel: aiStatus.model,
     webhookDiagnostics: getWebhookDiagnostics(),
   };
 };
@@ -30,7 +28,7 @@ const buildDiagnosticsPayload = () => {
 router.get('/line', async (req, res) => {
   await initLineConfigFromDb();
   const token = await getLineAccessToken();
-  const diag = buildDiagnosticsPayload();
+  const diag = await buildDiagnosticsPayload();
 
   if (!token) {
     return res.status(200).json({
@@ -76,7 +74,7 @@ router.post('/line', async (req, res) => {
       ? `เชื่อมต่อกับ LINE Official Account "${botInfo.data?.displayName || ''}" สำเร็จ!`
       : 'บันทึกสำเร็จ แต่ Token ตรวจสอบไม่ผ่าน: ' + (botInfo.error || ''),
     botInfo: botInfo.data || null,
-    ...buildDiagnosticsPayload(),
+    ...(await buildDiagnosticsPayload()),
   });
 });
 

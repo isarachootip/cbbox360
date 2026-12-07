@@ -1,56 +1,28 @@
 import { query } from '../../db.js';
-import { defaultBotSettings } from '../config/defaultBotSettings.js';
-import { generateGeminiReply } from './geminiService.js';
 import { findServerRelevantKm } from './aiAssistantService.js';
 import { isWithinBusinessHours } from '../utils/timeHelpers.js';
-import { aiHubConnectorManifest } from '../../connectors/ai-hub/manifest.js';
+import { aiGateway } from './aiGateway.js';
+import { getBotSettings } from './botSettingsStore.js';
 
-let botSettings = { ...defaultBotSettings };
+// Re-exported for backward compatibility: settings state now lives in botSettingsStore.
+export { initBotSettingsFromDb, getBotSettings, updateBotSettings } from './botSettingsStore.js';
 
-export const initBotSettingsFromDb = async () => {
-  try {
-    await query(`
-      CREATE TABLE IF NOT EXISTS bot_settings (
-        id TEXT PRIMARY KEY,
-        config JSONB NOT NULL,
-        updated_at TIMESTAMPTZ DEFAULT NOW()
-      )
-    `);
-    const res = await query(`SELECT config FROM bot_settings WHERE id = 'default' LIMIT 1`);
-    if (res.rows.length > 0 && res.rows[0].config) {
-      botSettings = { ...defaultBotSettings, ...res.rows[0].config };
-      console.log('🤖 [Bot Settings] Loaded configuration from database');
-    } else {
-      await query(
-        `INSERT INTO bot_settings (id, config) VALUES ('default', $1) ON CONFLICT (id) DO NOTHING`,
-        [JSON.stringify(botSettings)]
-      );
-    }
-  } catch (err) {
-    console.warn('⚠️ [Bot Settings DB Init Warning]:', err.message);
-  }
-};
+const AI_HISTORY_TURNS = 10;
 
-export const getBotSettings = () => botSettings;
-
-export const updateBotSettings = async (newConfig) => {
-  botSettings = { ...botSettings, ...newConfig };
-  try {
-    await query(
-      `INSERT INTO bot_settings (id, config, updated_at)
-       VALUES ('default', $1, NOW())
-       ON CONFLICT (id) DO UPDATE SET config = $1, updated_at = NOW()`,
-      [JSON.stringify(botSettings)]
-    );
-  } catch (dbErr) {
-    console.warn('⚠️ [Bot Settings DB Save Error]:', dbErr.message);
-  }
-  return botSettings;
+/** Maps chat messages to AI turns, dropping the trailing copy of the current customer message. */
+const toAiHistory = (recentMessages = [], currentText = '') => {
+  const turns = (recentMessages || []).slice(-AI_HISTORY_TURNS).map((m) => ({
+    role: m.sender === 'customer' ? 'user' : 'assistant',
+    text: String(m.text || ''),
+  }));
+  const last = turns[turns.length - 1];
+  if (last && last.role === 'user' && last.text.trim() === String(currentText).trim()) turns.pop();
+  return turns;
 };
 
 /**
  * Matches bot reply with prioritized fallback pipeline:
- * 1. Human Handoff -> 2. Keyword Rules -> 3. Welcome Message -> 4. Gemini AI -> 5. Fail-Safe Fallback
+ * 1. Human Handoff -> 2. Keyword Rules -> 3. Welcome Message -> 4. AI Gateway -> 4.5 KM -> 5. Fail-Safe Fallback
  */
 export const matchBotReply = async (
   text,
@@ -59,6 +31,7 @@ export const matchBotReply = async (
   recentMessages = [],
   now = new Date()
 ) => {
+  const botSettings = getBotSettings();
   if (!botSettings || !botSettings.isEnabled) return null;
 
   const cleanText = (text || '').trim().toLowerCase();
@@ -136,56 +109,28 @@ export const matchBotReply = async (
     }
   }
 
-  // 3.5 Pluggable AI Hub Service (when AI_HUB_URL is configured; auto-fallback if circuit open/down)
-  if ((process.env.AI_HUB_URL || '').trim()) {
-    const hubRes = await aiHubConnectorManifest.chatRespond({
+  // 4. AI Gateway (fast-path KM → RAG → Gemini). Any failure falls through to KM / fallback below.
+  if (aiGateway.isConfigured()) {
+    const aiRes = await aiGateway.respond({
       message: text,
-      history: (recentMessages || []).slice(-10).map((m) => ({
-        role: m.sender === 'customer' ? 'user' : 'assistant',
-        text: String(m.text || ''),
-      })),
+      history: toAiHistory(recentMessages, text),
       customerContext: { name: customerName },
+      companyProfile: botSettings.companyProfile || { companyName: botSettings.companyName },
+      isOffHours,
       knowledgeItems: botSettings.knowledgeItems || [],
     });
 
-    if (hubRes.ok && hubRes.data?.replyText) {
+    if (aiRes.ok && aiRes.data?.replyText) {
       return {
-        replyText: hubRes.data.replyText,
-        type: hubRes.data.fastPath ? 'ai_hub_fastpath' : 'ai_hub',
+        replyText: aiRes.data.replyText,
+        type: aiRes.data.fastPath ? 'ai_fastpath' : 'ai',
         isAi: true,
         isOffHours,
-        provider: hubRes.data.provider,
-        latencyMs: hubRes.data.latencyMs,
+        provider: aiRes.data.provider,
+        latencyMs: aiRes.data.latencyMs,
       };
     }
-  }
-
-  // 4. Gemini AI Smart Fallback
-  const geminiKey = botSettings.geminiApiKey || process.env.GEMINI_API_KEY;
-  if (geminiKey) {
-    try {
-      const aiResult = await generateGeminiReply({
-        prompt: text,
-        recentMessages,
-        customerName,
-        isOffHours,
-        companyName: botSettings.companyName,
-        companyProfile: botSettings.companyProfile,
-        knowledgeItems: botSettings.knowledgeItems,
-        apiKey: geminiKey,
-      });
-
-      if (aiResult?.replyText) {
-        return {
-          replyText: aiResult.replyText,
-          type: 'ai',
-          isAi: true,
-          isOffHours,
-        };
-      }
-    } catch (aiErr) {
-      console.warn('[AI Reply Error]:', aiErr.message);
-    }
+    console.warn('[AI Reply Fallback]:', aiRes.reason || 'EMPTY_REPLY');
   }
 
   // 4.5 KM & Company Profile Grounded Fallback

@@ -1,4 +1,5 @@
-import { callGeminiStructured } from './aiAssistantService.js';
+import { callAiStructured } from './aiStructuredCall.js';
+import { aiGateway } from './aiGateway.js';
 
 const RUBRIC = [
   { key: 'greeting', label: 'การทักทายและแนะนำตัวตามมาตรฐาน', weight: 15, critical: false },
@@ -106,8 +107,7 @@ const validateGeminiVoiceJson = (rawText) => {
 };
 
 export const analyzeVoiceTranscript = async ({ transcript, department, callerName, siteLabel }) => {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  if (!aiGateway.isConfigured()) {
     return buildLocalVoiceAnalysis({ transcript, department, callerName });
   }
 
@@ -125,10 +125,9 @@ export const analyzeVoiceTranscript = async ({ transcript, department, callerNam
 
   const userMessage = `สาขา: ${siteLabel || 'Bangkok Hospital'}\nแผนก: ${department || '-'}\nผู้โทร: ${callerName || 'ผู้ป่วย'}\n\nบทสนทนา:\n${formatted}`;
 
-  const result = await callGeminiStructured({
+  const result = await callAiStructured({
     systemInstruction,
     userMessage,
-    apiKey,
     validatorFn: validateGeminiVoiceJson,
   });
 

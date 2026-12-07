@@ -6,10 +6,11 @@ import {
   parseAndValidateSummary,
 } from '../utils/aiSchemaValidator.js';
 import {
-  callGeminiStructured,
   buildSmartLocalSuggestReply,
   buildSmartLocalSummary,
 } from '../services/aiAssistantService.js';
+import { callAiStructured } from '../services/aiStructuredCall.js';
+import { aiGateway } from '../services/aiGateway.js';
 import {
   SERVER_CUSTOMER_PROFILES,
   SERVER_CONV_FALLBACKS,
@@ -133,16 +134,15 @@ export const postSuggestReply = async (req, res) => {
     cannedResponses,
   });
 
-  const apiKey = botSettings.geminiApiKey || process.env.GEMINI_API_KEY;
+  const aiConfigured = aiGateway.isConfigured();
   let resultData = null;
   let status = 'success';
 
-  if (apiKey) {
-    const aiOut = await callGeminiStructured({
+  if (aiConfigured) {
+    const aiOut = await callAiStructured({
       systemInstruction,
       userMessage,
       temperature: 0.4,
-      apiKey,
       validatorFn: parseAndValidateSuggestReply,
       timeoutMs: 15000,
     });
@@ -239,12 +239,12 @@ export const postAiSummary = async (req, res) => {
     cannedResponses,
   });
 
-  const apiKey = botSettings.geminiApiKey || process.env.GEMINI_API_KEY;
+  const aiConfigured = aiGateway.isConfigured();
   let summaryData = null;
   let status = 'success';
 
-  if (apiKey) {
-    const aiOut = await callGeminiStructured({
+  if (aiConfigured) {
+    const aiOut = await callAiStructured({
       systemInstruction,
       userMessage,
       temperature: 0.2,

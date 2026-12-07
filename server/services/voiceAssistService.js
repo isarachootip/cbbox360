@@ -1,4 +1,5 @@
-import { callGeminiStructured } from './aiAssistantService.js';
+import { callAiStructured } from './aiStructuredCall.js';
+import { aiGateway } from './aiGateway.js';
 
 const validateLiveAssistJson = (rawText) => {
   try {
@@ -18,8 +19,7 @@ export const generateLiveAssistSuggestions = async ({
   callerName = 'ผู้ป่วย',
   recentTurns = [],
 }) => {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) {
+  if (!aiGateway.isConfigured()) {
     return null; // Client falls back to deterministic local assist
   }
 
@@ -39,10 +39,9 @@ export const generateLiveAssistSuggestions = async ({
 
   const userMessage = `สาขา: ${siteLabel}\nผู้โทร: ${callerName}\nบทสนทนาก่อนหน้า:\n${history || '-'}\n\nคำพูดล่าสุดของผู้โทร: ${utterance}`;
 
-  const result = await callGeminiStructured({
+  const result = await callAiStructured({
     systemInstruction,
     userMessage,
-    apiKey,
     validatorFn: validateLiveAssistJson,
   });
 

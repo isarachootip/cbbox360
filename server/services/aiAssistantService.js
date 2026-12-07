@@ -1,102 +1,11 @@
-import { buildAiPromptPayload, extractFirstName } from '../utils/promptBuilder.js';
-import {
-  parseAndValidateSuggestReply,
-  parseAndValidateSummary,
-} from '../utils/aiSchemaValidator.js';
-
-const buildGeminiStructuredEndpoint = (apiKey) => {
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const cleanKey = String(apiKey || '').trim();
-  if (cleanKey.startsWith('AQ.')) {
-    return {
-      url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-    };
-  }
-  return {
-    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`,
-    headers: { 'Content-Type': 'application/json' },
-  };
-};
-
 /**
- * Calls Gemini with responseMimeType: "application/json", 15s timeout, and 1 retry on schema failure.
+ * aiAssistantService.js — Deterministic local fallbacks for AI assistant features
+ * (KM matching, suggested replies, summaries) used when the AI gateway is unavailable.
+ * Gemini transport lives in core/server/ai via aiGateway / aiStructuredCall.
  */
-export const callGeminiStructured = async ({
-  systemInstruction,
-  userMessage,
-  temperature = 0.4,
-  apiKey,
-  validatorFn,
-  timeoutMs = 15000,
-}) => {
-  const executeSingleAttempt = async (retryHint = '') => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+import { extractFirstName } from '../utils/promptBuilder.js';
 
-    try {
-      const endpoint = buildGeminiStructuredEndpoint(apiKey);
-      const fullPrompt = `${systemInstruction}\n\n${userMessage}${
-        retryHint ? `\n\n[หมายเหตุแก้ไข JSON ครั้งก่อน: ${retryHint}]` : ''
-      }`;
-
-      const response = await fetch(endpoint.url, {
-        method: 'POST',
-        headers: endpoint.headers,
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
-          generationConfig: {
-            temperature,
-            maxOutputTokens: 900,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timer);
-
-      if (!response.ok) {
-        const errBody = await response.text().catch(() => '');
-        return { valid: false, error: `HTTP ${response.status}: ${errBody.slice(0, 120)}` };
-      }
-
-      const json = await response.json();
-      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (!rawText) {
-        return { valid: false, error: 'Empty candidate text from Gemini' };
-      }
-
-      return validatorFn(rawText);
-    } catch (err) {
-      clearTimeout(timer);
-      return { valid: false, error: err.message || 'Network/Timeout error' };
-    }
-  };
-
-  // First attempt
-  const firstTry = await executeSingleAttempt();
-  if (firstTry.valid) {
-    return { ok: true, data: firstTry.data, attempts: 1 };
-  }
-
-  // Retry 1 time as required by spec
-  const secondTry = await executeSingleAttempt(firstTry.error);
-  if (secondTry.valid) {
-    return { ok: true, data: secondTry.data, attempts: 2 };
-  }
-
-  return {
-    ok: false,
-    error: `Schema/API validation failed after retry: ${secondTry.error}`,
-    attempts: 2,
-  };
-};
-
-/**
- * Generates contextual fallback when GEMINI_API_KEY is not configured in local dev/demo environment,
- * while strictly honoring the prompt schema rules.
- */
+/** Finds the most relevant active KM item for a customer message (AI fallback grounding). */
 export const findServerRelevantKm = (userText = '', knowledgeItems = []) => {
   const clean = (userText || '').trim().toLowerCase();
   if (!clean || !Array.isArray(knowledgeItems)) return null;

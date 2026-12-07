@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { matchBotReply, getBotSettings, updateBotSettings } from './botEngineService.js';
-import * as geminiService from './geminiService.js';
+import { aiGateway } from './aiGateway.js';
 
 // Mock db.js query function
 vi.mock('../../db.js', () => ({
@@ -33,19 +33,46 @@ describe('Bot Engine Service', () => {
     expect(result.ruleName).toBe('แจ้งช่องทางชำระเงินและเลขบัญชี');
   });
 
-  it('should use Gemini AI when text does not match keywords and apiKey is configured', async () => {
-    vi.spyOn(geminiService, 'generateGeminiReply').mockResolvedValueOnce({
-      replyText: 'ขออภัยในความล่าช้าค่ะคุณออย แอดมินกำลังดูแลรายการให้อยู่นะคะ',
-      isAi: true,
+  it('should answer via the AI gateway when no keyword matches and Gemini is configured', async () => {
+    vi.spyOn(aiGateway, 'isConfigured').mockReturnValue(true);
+    const respondSpy = vi.spyOn(aiGateway, 'respond').mockResolvedValueOnce({
+      ok: true,
+      data: {
+        replyText: 'ขออภัยในความล่าช้าค่ะคุณออย แอดมินกำลังดูแลรายการให้อยู่นะคะ',
+        fastPath: false,
+        provider: 'gemini',
+        latencyMs: 120,
+      },
     });
 
-    updateBotSettings({ geminiApiKey: 'valid-gemini-key' });
-
-    const result = await matchBotReply('ทำไมเงียบ', false, 'คุณออย');
+    const result = await matchBotReply('ทำไมเงียบ', false, 'คุณออย', [
+      { sender: 'customer', text: 'สวัสดีครับ' },
+      { sender: 'agent', text: '' },
+    ]);
     expect(result).not.toBeNull();
     expect(result.type).toBe('ai');
     expect(result.isAi).toBe(true);
     expect(result.replyText).toContain('ขออภัยในความล่าช้า');
+    const payload = respondSpy.mock.calls[0][0];
+    expect(payload.message).toBe('ทำไมเงียบ');
+    expect(payload.customerContext).toEqual({ name: 'คุณออย' });
+    expect(payload.history[0]).toEqual({ role: 'user', text: 'สวัสดีครับ' });
+  });
+
+  it('should fall back to the polite fallback when the AI gateway fails', async () => {
+    vi.spyOn(aiGateway, 'isConfigured').mockReturnValue(true);
+    vi.spyOn(aiGateway, 'respond').mockResolvedValueOnce({ ok: false, reason: 'GEMINI_TIMEOUT' });
+    const daytimeDate = new Date('2026-10-07T10:00:00+07:00');
+
+    const result = await matchBotReply('มีใครอยู่ไหมครับ', false, 'คุณออย', [], daytimeDate);
+    expect(result.type).toBe('fallback');
+    expect(result.replyText).toContain('เจ้าหน้าที่ฝ่ายบริการลูกค้าได้รับข้อความแล้ว');
+  });
+
+  it('should not call the AI gateway when Gemini is not configured', async () => {
+    const respondSpy = vi.spyOn(aiGateway, 'respond');
+    await matchBotReply('มีใครอยู่ไหมครับ', false, 'คุณออย');
+    expect(respondSpy).not.toHaveBeenCalled();
   });
 
   it('should fallback to off-hours message when message sent at 00:39 AM without AI key', async () => {
