@@ -93,25 +93,25 @@ describe('Phase 3 Architecture Boundaries & Zero Industry Coupling in Core', () 
     expect(industryTab).not.toMatch(/case\s+['"](hospital|auto_service|logistics|contact_center)['"]/);
   });
 
-  it('registers credit-sales module and external connectors under modules/ and connectors/', async () => {
+  it('registers credit-sales module, industry AI packs and external connectors under modules/ and connectors/', async () => {
     const creditManifestPath = path.join(ROOT, 'modules/credit-sales/manifest.js');
     const hisConnectorPath = path.join(ROOT, 'connectors/his-connector/manifest.js');
     const insConnectorPath = path.join(ROOT, 'connectors/insurance-core/manifest.js');
-    const aiHubConnectorPath = path.join(ROOT, 'connectors/ai-hub/manifest.js');
+    const aiPacksPath = path.join(ROOT, 'modules/ai-packs/index.js');
 
     expect(fs.existsSync(creditManifestPath)).toBe(true);
     expect(fs.existsSync(hisConnectorPath)).toBe(true);
     expect(fs.existsSync(insConnectorPath)).toBe(true);
-    expect(fs.existsSync(aiHubConnectorPath)).toBe(true);
+    expect(fs.existsSync(aiPacksPath)).toBe(true);
   });
 
-  it('ensures standalone ai-hub/ service has ZERO imports from CB360 src/, server/, core/, modules/, or connectors/', () => {
-    const aiHubFiles = walkSourceFiles(path.join(ROOT, 'ai-hub/src'));
-    expect(aiHubFiles.length).toBeGreaterThan(5);
+  it('ensures the core AI engine (core/server/ai) is a pure library with ZERO imports from src/, server/, modules/, or connectors/', () => {
+    const aiEngineFiles = walkSourceFiles(path.join(ROOT, 'core/server/ai'));
+    expect(aiEngineFiles.length).toBeGreaterThan(5);
 
-    const forbiddenCb360Import = /from\s+['"][^'"]*\.\.\/.*(src|server|core|modules|connectors)\//i;
+    const forbiddenCb360Import = /from\s+['"][^'"]*\.\.\/.*(src|server|modules|connectors)\//i;
     const violations: string[] = [];
-    for (const file of aiHubFiles) {
+    for (const file of aiEngineFiles) {
       const content = fs.readFileSync(file, 'utf8');
       const lines = content.split(/\r?\n/);
       lines.forEach((line, idx) => {

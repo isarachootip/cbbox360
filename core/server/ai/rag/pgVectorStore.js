@@ -49,6 +49,8 @@ export const createPgVectorRagStore = ({ pool, fallbackStore = createInMemoryRag
       return pgReady ? 'pgvector' : fallbackStore.mode;
     },
 
+    ready: ensurePgReady,
+
     async saveDocument(doc, docChunks) {
       if (!(await ensurePgReady())) return fallbackStore.saveDocument(doc, docChunks);
       await pool.query(
@@ -111,9 +113,10 @@ export const createPgVectorRagStore = ({ pool, fallbackStore = createInMemoryRag
                 1 - (embedding <=> $1::vector) AS vec_score
          FROM ai_knowledge_chunks
          WHERE tenant_id = $2 AND ($3::text IS NULL OR pack_id = $3)
+           AND vector_dims(embedding) = $5
          ORDER BY embedding <=> $1::vector ASC
          LIMIT $4`,
-        [vecLiteral, tenantId, packId || null, Math.max(topK * 3, 12)]
+        [vecLiteral, tenantId, packId || null, Math.max(topK * 3, 12), queryEmbedding.length]
       );
       return res.rows
         .map((r) => {

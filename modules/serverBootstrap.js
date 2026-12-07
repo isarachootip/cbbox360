@@ -8,12 +8,14 @@ import { claimServerManifest } from './claim/manifest.js';
 import { orderTrackingServerManifest } from './order-tracking/manifest.js';
 import { hospitalProfileAccessPolicy } from './patient-profile/policy.js';
 import { registerProfileAccessPolicy } from '../server/services/industryProfileService.js';
+import { registerIndustryAiPacks } from './ai-packs/index.js';
 import '../connectors/registry.js';
 
 let initialized = false;
 
 export const registerBuiltInServerModules = (serverModuleRegistry) => {
   registerProfileAccessPolicy(hospitalProfileAccessPolicy);
+  registerIndustryAiPacks();
   if (initialized) return;
   initialized = true;
   serverModuleRegistry.register(creditSalesServerManifest);

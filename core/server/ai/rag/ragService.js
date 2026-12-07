@@ -82,11 +82,14 @@ export const createRagService = ({
     return { hits, citations };
   };
 
-  const getStatus = () => ({
-    storageMode: store.mode,
-    embeddingProvider: embeddingAdapter.provider,
-    embeddingModel: embeddingAdapter.model,
-  });
+  const getStatus = async () => {
+    if (typeof store.ready === 'function') await store.ready();
+    return {
+      storageMode: store.mode,
+      embeddingProvider: embeddingAdapter.provider,
+      embeddingModel: embeddingAdapter.model,
+    };
+  };
 
   return {
     ingestDocument,

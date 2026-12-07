@@ -18,7 +18,6 @@ import { bootstrapOnPremContract } from './core/server/template-engine/onPremBoo
 import { ensureDefaultDemoTenants } from './core/server/template-engine/demoTenantSeeder.js';
 import { tenantRepository } from './core/server/tenancy/tenantRepository.js';
 import { ensureAllTenantsSeedUsers } from './server/services/tenantUserSeedService.js';
-import { mountEmbeddedAiHub } from './server/services/aiHubEmbedded.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -107,13 +106,6 @@ ensureDatabaseSchema()
   .catch((err) => console.error('❌ [Auth Seed Error]:', err.message));
 initBotSettingsFromDb();
 initLineConfigFromDb();
-
-// Standalone AI Hub: embedded in-process unless AI_HUB_URL points at a remote service
-const aiHub = await mountEmbeddedAiHub(app, { port: PORT }).catch((err) => {
-  console.warn('⚠️ [AI Hub] Embedded mount failed:', err.message);
-  return { mode: 'disabled', baseUrl: '' };
-});
-console.log(`🧠 [AI Hub] mode=${aiHub.mode}${aiHub.baseUrl ? ` url=${aiHub.baseUrl}` : ''}`);
 
 // Multi-tenant Context & Isolation Resolver
 const tenantResolver = createTenantResolverMiddleware();
