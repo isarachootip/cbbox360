@@ -55,4 +55,37 @@ router.post('/test-chat', async (req, res) => {
   return res.status(200).json({ ok: true, data: result.data });
 });
 
+router.post('/knowledge/ingest', async (req, res) => {
+  const { baseUrl, apiKey, packId, title, content, tags } = req.body || {};
+  const result = await aiHubConnectorManifest.ingestKnowledge(
+    { packId, title, content, tags },
+    { baseUrl, apiKey }
+  );
+  return res.status(result.ok ? 201 : 503).json(result);
+});
+
+router.get('/knowledge/documents', async (req, res) => {
+  const baseUrl = typeof req.query?.baseUrl === 'string' ? req.query.baseUrl : undefined;
+  const apiKey = typeof req.query?.apiKey === 'string' ? req.query.apiKey : undefined;
+  const packId = typeof req.query?.packId === 'string' ? req.query.packId : undefined;
+  const result = await aiHubConnectorManifest.listKnowledge(packId, { baseUrl, apiKey });
+  return res.status(result.ok ? 200 : 503).json(result);
+});
+
+router.delete('/knowledge/documents/:id', async (req, res) => {
+  const baseUrl = typeof req.query?.baseUrl === 'string' ? req.query.baseUrl : undefined;
+  const apiKey = typeof req.query?.apiKey === 'string' ? req.query.apiKey : undefined;
+  const result = await aiHubConnectorManifest.deleteKnowledge(req.params.id, { baseUrl, apiKey });
+  return res.status(result.ok ? 200 : 503).json(result);
+});
+
+router.post('/knowledge/search', async (req, res) => {
+  const { baseUrl, apiKey, packId, query, topK } = req.body || {};
+  const result = await aiHubConnectorManifest.searchKnowledge(
+    { packId, query, topK },
+    { baseUrl, apiKey }
+  );
+  return res.status(result.ok ? 200 : 503).json(result);
+});
+
 export default router;

@@ -34,8 +34,26 @@ export const chatRespondRequestSchema = z.object({
   knowledgeItems: z.array(knowledgeItemSchema).max(50).optional().default([]),
   tools: z.array(toolDescriptorSchema).max(20).optional().default([]),
   providerOverride: z.enum(['gemini', 'openai_compatible', 'deterministic']).optional(),
+  useRag: z.boolean().optional().default(true),
+  ragTopK: z.number().int().min(1).max(10).optional().default(4),
   temperature: z.number().min(0).max(1.5).optional(),
   maxTokens: z.number().int().min(32).max(2048).optional(),
+});
+
+export const ragIngestRequestSchema = z.object({
+  packId: z.string().min(1).max(60).default('hospital'),
+  title: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(10).max(100_000),
+  sourceType: z.enum(['text', 'markdown', 'manual', 'faq']).optional().default('text'),
+  tags: z.array(z.string().max(50)).max(20).optional().default([]),
+  chunkSize: z.number().int().min(150).max(2000).optional().default(600),
+  overlap: z.number().int().min(0).max(400).optional().default(100),
+});
+
+export const ragSearchRequestSchema = z.object({
+  packId: z.string().min(1).max(60).optional(),
+  query: z.string().trim().min(1).max(2000),
+  topK: z.number().int().min(1).max(10).optional().default(4),
 });
 
 export const usageSummarySchema = z.object({

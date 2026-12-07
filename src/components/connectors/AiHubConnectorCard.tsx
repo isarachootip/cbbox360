@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Cpu, RefreshCw, Send, Loader2 } from 'lucide-react';
+import { Cpu, RefreshCw, Send, Loader2, BookOpen, MessageSquare } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { AiHubRagPanel } from './AiHubRagPanel';
 
 interface AiHubStatusResponse {
   connected: boolean;
@@ -10,14 +11,15 @@ interface AiHubStatusResponse {
     activeProvider: string;
     deploymentMode: string;
     activeModel: string;
+    rag?: { storageMode: string; embeddingProvider: string; embeddingModel: string };
   } | null;
-  circuit?: { state: string; consecutiveFailures: number };
-  usage?: {
-    totalRequests: number;
-    fastPathRatePercent: number;
-    totalTokens: number;
-    avgLatencyMs: number;
-  } | null;
+}
+
+interface RagCitation {
+  documentId: string;
+  title: string;
+  excerpt: string;
+  score: number;
 }
 
 interface AiHubChatReply {
@@ -28,17 +30,20 @@ interface AiHubChatReply {
   model: string;
   latencyMs: number;
   usage: { totalTokens: number };
+  ragHits?: number;
+  citations?: RagCitation[];
 }
 
 const PACK_OPTIONS = [
-  { id: 'hospital', label: 'Hospital (โรงพยาบาล)', sample: 'โรงพยาบาลเปิดกี่โมงคะ' },
-  { id: 'fnb_steakboss', label: 'F&B (Steakboss Style)', sample: 'เมนูแนะนำมีอะไรบ้างครับ' },
+  { id: 'hospital', label: 'Hospital (โรงพยาบาล)', sample: 'แพ็กเกจตรวจสุขภาพหัวใจราคาเท่าไร' },
+  { id: 'fnb_steakboss', label: 'F&B (Steakboss Style)', sample: 'เนื้อวากิวริบอายราคาเท่าไร แพ้นมวัวทานได้ไหม' },
   { id: 'insurance', label: 'Insurance (ประกันภัย)', sample: 'ต้องการแจ้งเคลมอุบัติเหตุค่ะ' },
   { id: 'b2b_wholesale', label: 'B2B Wholesale', sample: 'ขอใบเสนอราคาเครื่องพิมพ์ 5 เครื่องครับ' },
 ];
 
 export const AiHubConnectorCard: React.FC = () => {
   const { showToast } = useToast();
+  const [activeTab, setActiveTab] = useState<'chat' | 'rag'>('chat');
   const [baseUrl, setBaseUrl] = useState('http://localhost:4100');
   const [apiKey, setApiKey] = useState('aihub_dev_default');
   const [packId, setPackId] = useState('hospital');
@@ -52,9 +57,7 @@ export const AiHubConnectorCard: React.FC = () => {
     setIsChecking(true);
     try {
       const params = new URLSearchParams({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim() });
-      const res = await fetch(`/api/ai-hub/status?${params.toString()}`, {
-        credentials: 'include',
-      });
+      const res = await fetch(`/api/ai-hub/status?${params.toString()}`, { credentials: 'include' });
       if (res.ok) {
         const data = (await res.json()) as AiHubStatusResponse;
         setStatus(data);
@@ -76,12 +79,7 @@ export const AiHubConnectorCard: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          baseUrl: baseUrl.trim(),
-          apiKey: apiKey.trim(),
-          packId,
-          message: testMessage.trim(),
-        }),
+        body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim(), packId, message: testMessage.trim() }),
       });
       const json = (await res.json()) as { ok?: boolean; data?: AiHubChatReply; reason?: string };
       if (res.ok && json.ok && json.data) {
@@ -106,29 +104,21 @@ export const AiHubConnectorCard: React.FC = () => {
           </div>
           <div>
             <h3 className="text-sm font-bold text-text-primary">
-              AI Hub Plugin Connector (Multi-Business · Online / On-Premise Ready)
+              AI Hub Plugin &amp; Hybrid RAG (Multi-Business · Online / On-Premise Ready)
             </h3>
             <p className="text-[11px] text-text-secondary">
-              แยก AI Engine (ai-hub/) ให้บริการหลายธุรกิจผ่าน API Key พร้อม Fast-Path &lt;50ms และ Circuit Breaker Fallback
+              Standalone AI Engine + คลังเอกสาร RAG (pgvector / In-Memory) พร้อม Fast-Path &lt;50ms และ Circuit Breaker
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           {status ? (
-            <span
-              className={`inline-flex items-center gap-1.5 font-semibold ${
-                status.connected ? 'text-emerald-600' : 'text-amber-600'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  status.connected ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              />
+            <span className={`inline-flex items-center gap-1.5 font-semibold ${status.connected ? 'text-emerald-600' : 'text-amber-600'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${status.connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <span>
                 {status.connected
-                  ? `Connected · ${status.health?.activeProvider} (${status.health?.deploymentMode})`
+                  ? `Connected · ${status.health?.activeProvider} / RAG ${status.health?.rag?.storageMode || 'ready'}`
                   : 'Standby (Local Fallback)'}
               </span>
             </span>
@@ -156,7 +146,7 @@ export const AiHubConnectorCard: React.FC = () => {
           type="text"
           value={baseUrl}
           onChange={(e) => setBaseUrl(e.target.value)}
-          placeholder="AI Hub URL (เช่น http://localhost:4100)"
+          placeholder="AI Hub URL"
           className="px-3 py-1.5 border border-border rounded-lg font-mono bg-bg-subtle/50 focus:bg-white focus:outline-none focus:border-brand"
         />
         <input
@@ -184,37 +174,77 @@ export const AiHubConnectorCard: React.FC = () => {
         </select>
       </div>
 
-      <form onSubmit={(e) => void handleTestChat(e)} className="flex gap-2">
-        <input
-          type="text"
-          value={testMessage}
-          onChange={(e) => setTestMessage(e.target.value)}
-          placeholder="พิมพ์ข้อความทดสอบสลับ Business Pack..."
-          className="flex-1 px-3 py-1.5 border border-border rounded-lg focus:outline-none focus:border-brand"
-        />
+      <div className="border-b border-divider flex items-center gap-4 font-semibold">
         <button
-          type="submit"
-          disabled={isTesting || !testMessage.trim()}
-          className="px-3.5 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-lg font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+          type="button"
+          onClick={() => setActiveTab('chat')}
+          className={`pb-2 border-b-2 inline-flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'chat' ? 'border-brand text-brand' : 'border-transparent text-text-secondary'
+          }`}
         >
-          {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-          <span>ทดสอบ AI Hub</span>
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>ทดสอบแชท (Chat &amp; Citations)</span>
         </button>
-      </form>
+        <button
+          type="button"
+          onClick={() => setActiveTab('rag')}
+          className={`pb-2 border-b-2 inline-flex items-center gap-1.5 cursor-pointer ${
+            activeTab === 'rag' ? 'border-brand text-brand' : 'border-transparent text-text-secondary'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>คลังเอกสาร RAG (Knowledge Ingest)</span>
+        </button>
+      </div>
 
-      {lastReply && (
-        <div className="p-3 rounded-xl bg-bg-subtle border border-border space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span className="font-bold text-brand">
-              Pack: {lastReply.packId} · Provider: {lastReply.provider} ({lastReply.model})
-            </span>
-            <span className="font-mono text-text-secondary">
-              {lastReply.fastPath ? 'Fast-Path ⚡' : 'LLM'} · {lastReply.latencyMs}ms ·{' '}
-              {lastReply.usage.totalTokens} tokens
-            </span>
-          </div>
-          <p className="text-text-primary leading-relaxed">{lastReply.replyText}</p>
+      {activeTab === 'chat' ? (
+        <div className="space-y-3">
+          <form onSubmit={(e) => void handleTestChat(e)} className="flex gap-2">
+            <input
+              type="text"
+              value={testMessage}
+              onChange={(e) => setTestMessage(e.target.value)}
+              placeholder="พิมพ์ข้อความทดสอบสลับ Business Pack & RAG..."
+              className="flex-1 px-3 py-1.5 border border-border rounded-lg focus:outline-none focus:border-brand"
+            />
+            <button
+              type="submit"
+              disabled={isTesting || !testMessage.trim()}
+              className="px-3.5 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-lg font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              {isTesting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              <span>ทดสอบ AI Hub</span>
+            </button>
+          </form>
+
+          {lastReply && (
+            <div className="p-3 rounded-xl bg-bg-subtle border border-border space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold text-brand">
+                  Pack: {lastReply.packId} · Provider: {lastReply.provider} ({lastReply.model})
+                </span>
+                <span className="font-mono text-text-secondary">
+                  {lastReply.fastPath ? 'Fast-Path ⚡' : `RAG Hits: ${lastReply.ragHits || 0}`} ·{' '}
+                  {lastReply.latencyMs}ms · {lastReply.usage.totalTokens} tokens
+                </span>
+              </div>
+              <p className="text-text-primary leading-relaxed">{lastReply.replyText}</p>
+              {lastReply.citations && lastReply.citations.length > 0 && (
+                <div className="pt-2 border-t border-divider space-y-1 text-[11px]">
+                  <div className="font-semibold text-text-secondary">แหล่งอ้างอิงเอกสาร RAG (Citations):</div>
+                  {lastReply.citations.map((c, idx) => (
+                    <div key={idx} className="text-text-primary flex items-center justify-between gap-2">
+                      <span className="font-medium text-brand">· {c.title}</span>
+                      <span className="font-mono text-text-secondary">{(c.score * 100).toFixed(0)}%</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
+      ) : (
+        <AiHubRagPanel baseUrl={baseUrl.trim()} apiKey={apiKey.trim()} packId={packId} />
       )}
     </div>
   );

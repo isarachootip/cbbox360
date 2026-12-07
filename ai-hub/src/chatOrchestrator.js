@@ -1,7 +1,13 @@
 import { getBusinessPack } from './packs/registry.js';
 import { matchFastPath } from './fastPathEngine.js';
 
-const buildSystemPrompt = ({ pack, customerContext, knowledgeItems = [], tools = [] }) => {
+const buildSystemPrompt = ({
+  pack,
+  customerContext,
+  knowledgeItems = [],
+  ragHits = [],
+  tools = [],
+}) => {
   const sections = [pack.systemPrompt];
 
   if (customerContext?.name || customerContext?.tier || customerContext?.siteId) {
@@ -9,6 +15,15 @@ const buildSystemPrompt = ({ pack, customerContext, knowledgeItems = [], tools =
       `บริบทลูกค้า: ชื่อ=${customerContext.name || 'ไม่ระบุ'}, ระดับ=${
         customerContext.tier || '-'
       }, สาขา=${customerContext.siteId || '-'}`
+    );
+  }
+
+  if (ragHits.length > 0) {
+    const ragBlock = ragHits
+      .map((hit, idx) => `[เอกสาร ${idx + 1}: ${hit.title}] ${hit.content}`)
+      .join('\n\n');
+    sections.push(
+      `ข้อมูลอ้างอิงที่ค้นพบจากคลังเอกสาร RAG (ให้ยึดข้อมูลนี้เป็นหลักในการตอบ ห้ามแต่งข้อมูล):\n${ragBlock}`
     );
   }
 
@@ -27,7 +42,7 @@ const buildSystemPrompt = ({ pack, customerContext, knowledgeItems = [], tools =
   return sections.join('\n\n');
 };
 
-export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
+export const createChatOrchestrator = ({ providerRegistry, usageMeter, ragService }) => {
   const execute = async ({ tenant, payload, onChunk }) => {
     const startMs = Date.now();
     const traceId = `tr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -86,12 +101,27 @@ export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
       };
     }
 
+    // Tier 1.5: Hybrid RAG Retrieval (Vector + Keyword, strictly scoped by tenantId + packId)
+    let ragHits = [];
+    let citations = [];
+    if (ragService && payload.useRag !== false) {
+      const retrieved = await ragService.retrieveContext({
+        tenantId: tenant.tenantId,
+        packId: pack.id,
+        query: payload.message,
+        topK: payload.ragTopK || 4,
+      });
+      ragHits = retrieved.hits;
+      citations = retrieved.citations;
+    }
+
     // Tier 2: LLM Provider Adapter (Online Gemini or On-Premise vLLM/Ollama)
     const adapter = providerRegistry.resolveAdapter(payload.providerOverride);
     const systemPrompt = buildSystemPrompt({
       pack,
       customerContext: payload.customerContext,
       knowledgeItems: payload.knowledgeItems,
+      ragHits,
       tools: payload.tools,
     });
     const messages = [
@@ -108,6 +138,7 @@ export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
         maxTokens: payload.maxTokens ?? 512,
         packName: pack.name,
         customerName: payload.customerContext?.name,
+        ragHits,
         onChunk,
       };
       llmResult =
@@ -115,7 +146,6 @@ export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
           ? await adapter.stream(callArgs)
           : await adapter.generate(callArgs);
     } catch {
-      // Graceful adapter fallback to deterministic if upstream LLM fails
       const fallback = providerRegistry.resolveAdapter('deterministic');
       llmResult =
         typeof onChunk === 'function'
@@ -124,6 +154,7 @@ export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
               messages,
               packName: pack.name,
               customerName: payload.customerContext?.name,
+              ragHits,
               onChunk,
             })
           : await fallback.generate({
@@ -131,6 +162,7 @@ export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
               messages,
               packName: pack.name,
               customerName: payload.customerContext?.name,
+              ragHits,
             });
     }
 
@@ -153,6 +185,8 @@ export const createChatOrchestrator = ({ providerRegistry, usageMeter }) => {
       model: llmResult.model,
       latencyMs,
       usage: llmResult.usage,
+      ragHits: ragHits.length,
+      citations,
       traceId,
     };
   };

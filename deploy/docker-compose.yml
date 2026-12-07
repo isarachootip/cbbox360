@@ -3,7 +3,7 @@ version: '3.9'
 # Single-Artifact Deployment for Cloud Multi-Tenant OR On-Premises Contracted Tenant
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-cb360}
@@ -63,6 +63,9 @@ services:
       # On-Premise Local GPU (vLLM / Ollama) — set AI_HUB_PROVIDER=openai_compatible
       AI_HUB_LOCAL_BASE_URL: ${AI_HUB_LOCAL_BASE_URL:-}
       AI_HUB_LOCAL_MODEL: ${AI_HUB_LOCAL_MODEL:-scb10x/llama3.1-typhoon2-8b-instruct}
+      AI_HUB_EMBEDDING_PROVIDER: ${AI_HUB_EMBEDDING_PROVIDER:-gemini}
+      AI_HUB_LOCAL_EMBED_MODEL: ${AI_HUB_LOCAL_EMBED_MODEL:-bge-m3}
+      AI_HUB_DATABASE_URL: postgresql://${POSTGRES_USER:-cb360}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cb360}
       AI_HUB_API_KEYS_JSON: ${AI_HUB_API_KEYS_JSON:-}
 
 volumes:

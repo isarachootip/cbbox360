@@ -174,6 +174,78 @@ export const createAiHubConnector = ({
         return null;
       }
     },
+
+    async ingestKnowledge(payload, config = {}) {
+      const cfg = resolveConfig(config);
+      if (!cfg.baseUrl) return { ok: false, reason: 'AI_HUB_UNCONFIGURED' };
+      try {
+        const res = await timedFetch(
+          `${cfg.baseUrl}/v1/knowledge/ingest`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-AI-Hub-Key': cfg.apiKey },
+            body: JSON.stringify(payload),
+          },
+          cfg.timeoutMs
+        );
+        const data = await res.json().catch(() => ({}));
+        return res.ok ? { ok: true, data } : { ok: false, reason: data.error || `HTTP_${res.status}` };
+      } catch (err) {
+        return { ok: false, reason: err.message || 'NETWORK_ERROR' };
+      }
+    },
+
+    async listKnowledge(packId, config = {}) {
+      const cfg = resolveConfig(config);
+      if (!cfg.baseUrl) return { ok: false, documents: [] };
+      try {
+        const qs = packId ? `?packId=${encodeURIComponent(packId)}` : '';
+        const res = await timedFetch(
+          `${cfg.baseUrl}/v1/knowledge/documents${qs}`,
+          { method: 'GET', headers: { 'X-AI-Hub-Key': cfg.apiKey } },
+          cfg.timeoutMs
+        );
+        const data = await res.json().catch(() => ({}));
+        return res.ok ? { ok: true, documents: data.documents || [] } : { ok: false, documents: [] };
+      } catch {
+        return { ok: false, documents: [] };
+      }
+    },
+
+    async deleteKnowledge(documentId, config = {}) {
+      const cfg = resolveConfig(config);
+      if (!cfg.baseUrl) return { ok: false, reason: 'AI_HUB_UNCONFIGURED' };
+      try {
+        const res = await timedFetch(
+          `${cfg.baseUrl}/v1/knowledge/documents/${encodeURIComponent(documentId)}`,
+          { method: 'DELETE', headers: { 'X-AI-Hub-Key': cfg.apiKey } },
+          cfg.timeoutMs
+        );
+        return { ok: res.ok };
+      } catch (err) {
+        return { ok: false, reason: err.message || 'NETWORK_ERROR' };
+      }
+    },
+
+    async searchKnowledge(payload, config = {}) {
+      const cfg = resolveConfig(config);
+      if (!cfg.baseUrl) return { ok: false, hits: [], citations: [] };
+      try {
+        const res = await timedFetch(
+          `${cfg.baseUrl}/v1/knowledge/search`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-AI-Hub-Key': cfg.apiKey },
+            body: JSON.stringify(payload),
+          },
+          cfg.timeoutMs
+        );
+        const data = await res.json().catch(() => ({}));
+        return res.ok ? { ok: true, ...data } : { ok: false, hits: [], citations: [] };
+      } catch {
+        return { ok: false, hits: [], citations: [] };
+      }
+    },
   };
 };
 
