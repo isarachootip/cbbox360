@@ -42,16 +42,20 @@ services:
       CB360_LICENSED_ENTITLEMENTS: ${CB360_LICENSED_ENTITLEMENTS:-}
       CB360_DISABLED_ENTITLEMENTS: ${CB360_DISABLED_ENTITLEMENTS:-}
       # Standalone AI Hub Plugin Connector (Online Gemini or On-Premise vLLM/Ollama)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       AI_HUB_URL: ${AI_HUB_URL:-http://ai-hub:4100}
       AI_HUB_API_KEY: ${AI_HUB_API_KEY:-aihub_dev_default}
       AI_HUB_PACK_ID: ${AI_HUB_PACK_ID:-hospital}
 
   ai-hub:
-    image: ${AI_HUB_IMAGE:-ghcr.io/isarachootip/cb360-ai-hub:latest}
+    image: ${AI_HUB_IMAGE:-cb360-ai-hub:latest}
     build:
       context: ..
       dockerfile: ai-hub/Dockerfile
     restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "${AI_HUB_PORT:-4100}:4100"
     environment:
