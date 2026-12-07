@@ -4,6 +4,8 @@
  * so host apps (CB360) degrade gracefully to local Rule/KM Bot without stalling chat.
  */
 
+import { describeFetchError } from './fetchErrors.js';
+
 const createCircuitBreaker = ({ failureThreshold = 3, cooldownMs = 30_000 } = {}) => {
   let consecutiveFailures = 0;
   let openUntilMs = 0;
@@ -105,7 +107,7 @@ export const createAiHubConnector = ({
         return {
           ok: false,
           latencyMs: Date.now() - start,
-          message: err.message || 'Connection failed',
+          message: describeFetchError(err),
           circuit: breaker.getState(),
         };
       }
@@ -154,7 +156,7 @@ export const createAiHubConnector = ({
         breaker.recordFailure();
         return {
           ok: false,
-          reason: err.name === 'AbortError' ? 'TIMEOUT' : err.message || 'NETWORK_ERROR',
+          reason: describeFetchError(err),
           circuit: breaker.getState(),
         };
       }
@@ -191,7 +193,7 @@ export const createAiHubConnector = ({
         const data = await res.json().catch(() => ({}));
         return res.ok ? { ok: true, data } : { ok: false, reason: data.error || `HTTP_${res.status}` };
       } catch (err) {
-        return { ok: false, reason: err.message || 'NETWORK_ERROR' };
+        return { ok: false, reason: describeFetchError(err) };
       }
     },
 
@@ -223,7 +225,7 @@ export const createAiHubConnector = ({
         );
         return { ok: res.ok };
       } catch (err) {
-        return { ok: false, reason: err.message || 'NETWORK_ERROR' };
+        return { ok: false, reason: describeFetchError(err) };
       }
     },
 

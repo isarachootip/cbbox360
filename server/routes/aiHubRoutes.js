@@ -20,6 +20,7 @@ router.get('/status', async (req, res) => {
     connected: conn.ok,
     message: conn.message,
     configuredUrl: (process.env.AI_HUB_URL || '').trim(),
+    mode: process.env.AI_HUB_EMBEDDED === 'true' ? 'embedded' : 'remote',
     latencyMs: conn.latencyMs ?? null,
     health: conn.health ?? null,
     circuit: conn.circuit ?? aiHubConnectorManifest.getCircuitState(),

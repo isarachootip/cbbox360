@@ -7,6 +7,7 @@ interface AiHubStatusResponse {
   connected: boolean;
   message: string;
   configuredUrl?: string;
+  mode?: 'embedded' | 'remote';
   latencyMs: number | null;
   health?: {
     activeProvider: string;
@@ -135,8 +136,8 @@ export const AiHubConnectorCard: React.FC = () => {
               <span className={`w-1.5 h-1.5 rounded-full ${status.connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <span>
                 {status.connected
-                  ? `Connected · ${status.health?.activeProvider} / RAG ${status.health?.rag?.storageMode || 'ready'}`
-                  : 'Standby (Local Fallback)'}
+                  ? `Connected · ${status.mode === 'embedded' ? 'Embedded' : status.health?.activeProvider} / RAG ${status.health?.rag?.storageMode || 'ready'}`
+                  : `Standby (Local Fallback) · ${status.message}`}
               </span>
             </span>
           ) : (
