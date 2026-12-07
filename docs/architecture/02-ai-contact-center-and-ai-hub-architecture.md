@@ -1,6 +1,6 @@
-# CusBox360 (CB360) & Standalone AI Hub — System Architecture
+# CusBox360 (CB360) & In-Process AI Engine — System Architecture
 
-> **รูปแบบสถาปัตยกรรม**: **Modular Monolith Core (`CB360`) + Pluggable Industry Modules & Connectors + Standalone Multi-Business AI Service (`ai-hub/`)**
+> **รูปแบบสถาปัตยกรรม**: **Modular Monolith Core (`CB360`) + Pluggable Industry Modules & Connectors + In-Process AI Engine (`core/server/ai/`)**
 > **รองรับการ Deploy**: ทั้ง **Cloud Multi-Tenant SaaS** และ **On-Premise Single-Tenant** (เช่น โรงพยาบาล / ประกัน) จาก Docker Image ชุดเดียวกัน
 
 ---
@@ -33,20 +33,20 @@ flowchart TB
         M_HOSP["Hospital: patient-profile, appointment"]
         M_INS["Insurance: policy, claim"]
         M_B2B["B2B & Commerce: credit-sales, order-tracking, industry-profiles"]
+        M_AIPACK["ai-packs: hospital | fnb_steakboss | insurance | b2b_wholesale"]
     end
 
     subgraph Connectors["5. Pluggable Connectors Layer (connectors/)"]
-        C_AI["ai-hub Connector (8s Timeout + Circuit Breaker + Fallback)"]
         C_HIS["his-connector (HL7 FHIR Multi-Site: Phuket+Dibuk / Siriroj)"]
         C_INS["insurance-core Connector"]
     end
 
-    subgraph AIHub["6. Standalone AI Hub Service (ai-hub/ · Port 4100 · Zero CB360 Imports)"]
-        H_AUTH["X-AI-Hub-Key Auth + Rate Limit + Token Quota"]
-        H_PACK["Business Domain Packs (hospital | fnb_steakboss | insurance | b2b_wholesale)"]
+    subgraph AIEngine["6. In-Process AI Engine (core/server/ai/ · single aiGateway)"]
+        H_GW["aiGateway (tenant from AsyncLocalStorage · never throws: ok/reason)"]
         H_FAST["Fast-Path Rule & KM Engine (<50ms · 0 Tokens)"]
-        H_LLM["LLM Provider Adapter (Online: Gemini | On-Prem: Ollama/vLLM Gemma/Typhoon)"]
-        H_METER["Tenant Usage & Token Metering Ledger"]
+        H_RAG["Hybrid RAG (pgvector on main DB, in-memory fallback)"]
+        H_LLM["geminiClient (AI Studio AIza / Vertex Express AQ.) — the ONLY Gemini caller"]
+        H_METER["Tenant Usage & Token Metering"]
     end
 
     subgraph Data["7. Data & Infrastructure (deploy/)"]
@@ -62,10 +62,11 @@ flowchart TB
     COREAPI --> PG
     Modules --> PG
 
-    C_AI --> H_AUTH
-    EXT -->|"REST / SSE + API Key"| H_AUTH
-    H_AUTH --> H_PACK --> H_FAST
-    H_FAST -->|"Miss / Complex"| H_LLM
+    C_AI_NOTE["Bot Engine / AI Copilot / Voice AI / Inbox auto-reply"] --> H_GW
+    COREAPI --> C_AI_NOTE
+    M_AIPACK -->|"registerBusinessPack()"| H_GW
+    H_GW --> H_FAST
+    H_FAST -->|"Miss / Complex"| H_RAG --> H_LLM
     H_FAST --> H_METER
     H_LLM --> H_METER
 ```
@@ -122,26 +123,21 @@ flowchart TB
 
 | Connector | ไฟล์หลัก | ความสามารถและกลไกป้องกัน |
 | :--- | :--- | :--- |
-| **`ai-hub`** | `connectors/ai-hub/manifest.js` | เชื่อม CB360 เข้ากับ Standalone `ai-hub/` พร้อม **8s Timeout + Circuit Breaker** (ล้มเหลว 3 ครั้ง → เปิด Circuit 30 วิ สลับกลับ Rule/KM Bot อัตโนมัติ) |
 | **`his-connector`** | `connectors/his-connector/manifest.js` | เชื่อมระบบ HIS (HL7 FHIR / REST) ค้นหาผู้ป่วยด้วย HN หรือเบอร์โทรแยกสาขา (Phuket+Dibuk / Siriroj) |
 | **`insurance-core`** | `connectors/insurance-core/manifest.js` | เชื่อมระบบ Core ประกันภัยสำหรับตรวจสอบกรมธรรม์และเคลม |
 
 ---
 
-### 2.5 Standalone Multi-Business AI Hub Service (`ai-hub/` · Port 4100)
-ออกแบบให้ **แยกขาด 100% จาก CB360** (สามารถรันเป็น Container แยกหรือแยก Repo เพื่อขายเป็น Add-on / Standalone SKU ได้ทันที):
+### 2.5 In-Process AI Engine (`core/server/ai/`)
+เดิม AI เป็น service แยก (`ai-hub/` port 4100 + connector + circuit breaker + embedded loopback) ซึ่งซับซ้อนเกินความจำเป็น ปัจจุบันเป็น **library ใน process เดียว** ที่มีทางเข้าทางเดียว:
 
-- **API Endpoints**: `GET /health`, `GET /v1/packs`, `POST /v1/chat/respond`, `POST /v1/chat/stream` (SSE), `GET /v1/usage`
-- **Multi-Tenant Auth & Metering**: `X-AI-Hub-Key`, `allowedPacks` isolation, Per-minute Rate Limit, Monthly Token Quota และ Usage Ledger
-- **4 Business Domain Packs (`ai-hub/src/packs/`)**:
-  - `hospital` (โรงพยาบาล — กฎความปลอดภัยทางการแพทย์ + จองนัด + ฉุกเฉิน)
-  - `fnb_steakboss` (ร้านอาหารสไตล์ Steakboss — เมนูแนะนำ, โปรโมชัน, จองโต๊ะ, เวลาเปิด-ปิด)
-  - `insurance` (ประกันภัย — แจ้งเคลม FNOL, ต่ออายุกรมธรรม์)
-  - `b2b_wholesale` (ขายส่ง B2B — ใบเสนอราคา, ติดตามพัสดุ)
-- **LLM Provider Adapter (`ai-hub/src/providers/`)**:
-  - **Online Cloud**: `gemini` (`gemini-2.5-flash`)
-  - **On-Premise / VPS GPU**: `openai_compatible` (เชื่อม **Ollama / vLLM** รัน **Gemma 3 / Typhoon 2 / Qwen 2.5**)
-  - **Offline / Test**: `deterministic`
+- **`aiGateway`** (`core/server/ai/aiGateway.js`, instance: `server/services/aiGateway.js`): `respond()`, `respondJson()`, `knowledge.{ingest,list,remove,search}`, `getStatus()` — ไม่ throw คืน `{ ok, data } | { ok: false, reason }` ให้ผู้เรียกตัดสิน fallback เอง (KM → ข้อความสำรอง / ส่งต่อเจ้าหน้าที่)
+- **`geminiClient`**: Gemini HTTP client ตัวเดียวในระบบ (บังคับด้วย architecture test) รองรับ key `AIza…` และ Vertex Express `AQ.…`, timeout, สลับรุ่นสำรองเมื่อ 404, JSON mode, embeddings
+- **Key**: อ่านจาก Bot Settings ก่อน แล้วจึง `GEMINI_API_KEY` — **ไม่มีการเรียก Gemini จาก browser**
+- **HTTP**: `/api/ai/status`, `/api/ai/test-chat`, `/api/ai/auto-reply`, `/api/ai/knowledge/*` (zod validation, ไม่รับ `baseUrl`/`apiKey` จาก client)
+- **Business Packs**: core มีเฉพาะ `general`; industry packs อยู่ที่ `modules/ai-packs/` และ register ตอน startup (`hospital`, `fnb_steakboss`, `insurance`, `b2b_wholesale`)
+- **Env**: `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_EMBED_MODEL`, `AI_PACK_ID` (ไม่บังคับ)
+- **On-Prem LLM (Ollama/vLLM)**: ถอดออกแล้ว หากจำเป็นให้เพิ่ม adapter ตัวที่สองข้างหลัง gateway (โค้ดเดิมกู้คืนได้จาก commit `6a52f0c`)
 
 ---
 
@@ -169,30 +165,29 @@ sequenceDiagram
     QA-->>HOD: ส่งสาย High Risk เข้าคิว HOD QA Dashboard
 ```
 
-### Flow B: การทำงานของ AI Hub Plugin (Multi-Business & Online/On-Premise)
+### Flow B: การทำงานของ AI Engine (In-Process, Single Gateway)
 
 ```mermaid
 sequenceDiagram
-    participant Host as Host App (CB360 / Steakboss / App ลูกค้า)
-    participant Conn as Connector (Timeout 8s + Circuit Breaker)
-    participant Hub as ai-hub/ (Port 4100)
+    participant Caller as Bot Engine / Inbox / AI Copilot
+    participant GW as aiGateway
     participant Fast as Fast-Path (<50ms)
-    participant LLM as Provider Adapter (Gemini Online หรือ Gemma On-Prem)
+    participant RAG as Hybrid RAG (tenant + pack)
+    participant LLM as geminiClient
 
-    Host->>Conn: ส่งข้อความ + packId + customerContext
-    alt Circuit Breaker เปิดอยู่ หรือ AI Hub ล่ม
-        Conn-->>Host: ส่งสัญญาณ Fallback ทันที (สลับใช้ Rule/KM Bot ไม่ค้าง)
-    else ปกติ
-        Conn->>Hub: POST /v1/chat/respond (X-AI-Hub-Key)
-        Hub->>Fast: ตรวจ FAQ / Knowledge Base
-        alt พบใน Fast-Path
-            Fast-->>Hub: ตอบกลับทันที (<50ms · 0 Tokens)
-        else ไม่พบ (คำถามซับซ้อน)
-            Hub->>LLM: เรียก Gemini (Online) หรือ Ollama/vLLM (On-Prem)
-            LLM-->>Hub: คำตอบ + Token Usage
-        end
-        Hub->>Hub: บันทึก Usage Ledger ต่อ Tenant
-        Hub-->>Host: คืนคำตอบ + latencyMs + usage
+    Caller->>GW: respond({ message, history, packId, companyProfile, knowledgeItems })
+    GW->>Fast: ตรวจ FAQ / Knowledge Base / Pack rules
+    alt พบใน Fast-Path
+        Fast-->>GW: ตอบกลับทันที (0 Tokens)
+    else ไม่พบ (คำถามซับซ้อน)
+        GW->>RAG: ค้นเอกสาร (best-effort)
+        GW->>LLM: generate (timeout 7.5s)
+        LLM-->>GW: คำตอบ + Token Usage
+    end
+    alt สำเร็จ
+        GW-->>Caller: { ok: true, data }
+    else Gemini ล่ม / timeout / ไม่ได้ตั้ง key
+        GW-->>Caller: { ok: false, reason } → Caller ใช้ KM / ข้อความสำรอง
     end
 ```
 
@@ -203,6 +198,7 @@ sequenceDiagram
 | มิติ | โหมด Cloud SaaS (Online วันนี้) | โหมด On-Premise (โรงพยาบาล / องค์กรในอนาคต) |
 | :--- | :--- | :--- |
 | **CB360 App** | 1 Docker Container (Multi-Tenant + PostgreSQL RLS) | Docker Image เดิม + ตั้ง `CB360_PRELOAD_TEMPLATE=hospital` (Single-Tenant DB) |
-| **AI Hub Service** | `ai-hub/Dockerfile` รันแยกพอร์ต `4100` (ให้บริการได้ทั้ง CB360, Steakboss และลูกค้าภายนอก) | `ai-hub/Dockerfile` ตัวเดิม รันในวง LAN คู่กับ CB360 ผ่าน `deploy/docker-compose.yml` |
-| **LLM Engine** | `AI_HUB_PROVIDER=gemini` (Gemini 2.5 Flash) | `AI_HUB_PROVIDER=openai_compatible` ชี้ไปที่ **Ollama / vLLM** (Gemma 3 / Typhoon 2 บน GPU Server ในองค์กร — ข้อมูลไม่หลุดออกนอกวง LAN) |
-| **Boundary Guarantee** | ตรวจสอบอัตโนมัติทุกครั้งด้วย `tests/architectureBoundaries.test.ts` (78 test files / 399 tests) | Zero code rewrite เมื่อเปลี่ยนจาก Online เป็น On-Premise |
+| **AI Engine** | อยู่ใน container เดียวกับ CB360 (ไม่มี service/port แยก) | เหมือนกัน — image เดียว ผ่าน `deploy/docker-compose.yml` |
+| **LLM Engine** | Gemini (`GEMINI_MODEL`, ค่าเริ่มต้น `gemini-2.5-flash`) | Gemini (หากต้องการ On-Prem LLM ให้เพิ่ม adapter หลัง `aiGateway` — ไม่ต้องแก้ผู้เรียก) |
+| **RAG Storage** | pgvector บน DB หลัก (ถ้าไม่มี extension → in-memory, เอกสารหายเมื่อ restart) | `pgvector/pgvector:pg16` ใน compose |
+| **Boundary Guarantee** | ตรวจสอบอัตโนมัติด้วย `tests/architectureBoundaries.test.ts` (core ไม่ผูกอุตสาหกรรม, Gemini เรียกได้จาก `geminiClient.js` ที่เดียว) | เหมือนกัน |

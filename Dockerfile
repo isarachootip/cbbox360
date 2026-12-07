@@ -22,7 +22,6 @@ COPY shared/ ./shared/
 COPY core/ ./core/
 COPY modules/ ./modules/
 COPY connectors/ ./connectors/
-COPY ai-hub/src/ ./ai-hub/src/
 COPY templates/ ./templates/
 COPY scripts/ ./scripts/
 COPY deploy/scripts/ ./deploy/scripts/

@@ -1,7 +1,6 @@
 /**
- * aiAssistantService.js — Deterministic local fallbacks for AI assistant features
- * (KM matching, suggested replies, summaries) used when the AI gateway is unavailable.
- * Gemini transport lives in core/server/ai via aiGateway / aiStructuredCall.
+ * aiAssistantService.js — Deterministic local fallbacks (KM match, suggested replies, summaries)
+ * used when the AI gateway is unavailable. Gemini transport lives in core/server/ai.
  */
 import { extractFirstName } from '../utils/promptBuilder.js';
 
