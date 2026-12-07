@@ -19,6 +19,7 @@ router.get('/status', async (req, res) => {
   return res.status(200).json({
     connected: conn.ok,
     message: conn.message,
+    configuredUrl: (process.env.AI_HUB_URL || '').trim(),
     latencyMs: conn.latencyMs ?? null,
     health: conn.health ?? null,
     circuit: conn.circuit ?? aiHubConnectorManifest.getCircuitState(),

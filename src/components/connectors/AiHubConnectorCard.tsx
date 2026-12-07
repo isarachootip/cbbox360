@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Cpu, RefreshCw, Send, Loader2, BookOpen, MessageSquare } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { AiHubRagPanel } from './AiHubRagPanel';
@@ -6,6 +6,7 @@ import { AiHubRagPanel } from './AiHubRagPanel';
 interface AiHubStatusResponse {
   connected: boolean;
   message: string;
+  configuredUrl?: string;
   latencyMs: number | null;
   health?: {
     activeProvider: string;
@@ -44,7 +45,7 @@ const PACK_OPTIONS = [
 export const AiHubConnectorCard: React.FC = () => {
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'chat' | 'rag'>('chat');
-  const [baseUrl, setBaseUrl] = useState('http://localhost:4100');
+  const [baseUrl, setBaseUrl] = useState('');
   const [apiKey, setApiKey] = useState('aihub_dev_default');
   const [packId, setPackId] = useState('hospital');
   const [testMessage, setTestMessage] = useState(PACK_OPTIONS[0].sample);
@@ -53,14 +54,30 @@ export const AiHubConnectorCard: React.FC = () => {
   const [isChecking, setIsChecking] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
 
+  useEffect(() => {
+    fetch('/api/ai-hub/status', { credentials: 'include' })
+      .then((res) => (res.ok ? (res.json() as Promise<AiHubStatusResponse>) : null))
+      .then((data) => {
+        if (!data) return;
+        setStatus(data);
+        if (data.configuredUrl) setBaseUrl(data.configuredUrl);
+      })
+      .catch(() => {
+        // Ignore offline dev mode
+      });
+  }, []);
+
   const handleCheckStatus = async () => {
     setIsChecking(true);
     try {
-      const params = new URLSearchParams({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim() });
+      const params = new URLSearchParams();
+      if (baseUrl.trim()) params.set('baseUrl', baseUrl.trim());
+      if (apiKey.trim()) params.set('apiKey', apiKey.trim());
       const res = await fetch(`/api/ai-hub/status?${params.toString()}`, { credentials: 'include' });
       if (res.ok) {
         const data = (await res.json()) as AiHubStatusResponse;
         setStatus(data);
+        if (!baseUrl.trim() && data.configuredUrl) setBaseUrl(data.configuredUrl);
         showToast(data.connected ? 'เชื่อมต่อ AI Hub Service สำเร็จ' : data.message, data.connected ? 'success' : 'warning');
       }
     } catch {
@@ -146,7 +163,7 @@ export const AiHubConnectorCard: React.FC = () => {
           type="text"
           value={baseUrl}
           onChange={(e) => setBaseUrl(e.target.value)}
-          placeholder="AI Hub URL"
+          placeholder="AI Hub URL (เว้นว่างเพื่อใช้ค่า AI_HUB_URL จาก Server)"
           className="px-3 py-1.5 border border-border rounded-lg font-mono bg-bg-subtle/50 focus:bg-white focus:outline-none focus:border-brand"
         />
         <input

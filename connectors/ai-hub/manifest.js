@@ -46,9 +46,9 @@ export const createAiHubConnector = ({
   const breaker = createCircuitBreaker({ failureThreshold, cooldownMs });
 
   const resolveConfig = (config = {}) => ({
-    baseUrl: (config.baseUrl ?? process.env.AI_HUB_URL ?? '').trim().replace(/\/+$/, ''),
-    apiKey: (config.apiKey ?? process.env.AI_HUB_API_KEY ?? 'aihub_dev_default').trim(),
-    packId: (config.packId ?? process.env.AI_HUB_PACK_ID ?? 'hospital').trim(),
+    baseUrl: String(config.baseUrl || process.env.AI_HUB_URL || '').trim().replace(/\/+$/, ''),
+    apiKey: String(config.apiKey || process.env.AI_HUB_API_KEY || 'aihub_dev_default').trim(),
+    packId: String(config.packId || process.env.AI_HUB_PACK_ID || 'hospital').trim(),
     timeoutMs: Number(config.timeoutMs || timeoutMs),
   });
 
