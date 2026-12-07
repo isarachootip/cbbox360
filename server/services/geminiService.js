@@ -6,8 +6,19 @@ import { formatServerKnowledge } from '../utils/promptBuilder.js';
 
 export const getActiveGeminiModel = () => (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
 
-const buildGeminiUrl = (model) =>
-  `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+const buildGeminiEndpoint = (model, apiKey) => {
+  const cleanKey = String(apiKey || '').trim();
+  if (cleanKey.startsWith('AQ.')) {
+    return {
+      url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+    };
+  }
+  return {
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`,
+    headers: { 'Content-Type': 'application/json' },
+  };
+};
 
 /**
  * Builds grounding prompt for Gemini model
@@ -94,12 +105,12 @@ export const generateGeminiReply = async ({
     const timeoutId = setTimeout(() => controller.abort(), 7500); // 7.5s max
 
     try {
-      const url = `${buildGeminiUrl(modelName)}?key=${encodeURIComponent(apiKey.trim())}`;
-      const response = await fetch(url, {
+      const endpoint = buildGeminiEndpoint(modelName, apiKey);
+      const response = await fetch(endpoint.url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: endpoint.headers,
         body: JSON.stringify({
-          contents: [{ parts: [{ text: promptContent }] }],
+          contents: [{ role: 'user', parts: [{ text: promptContent }] }],
           generationConfig: {
             temperature: 0.4,
             maxOutputTokens: 250,

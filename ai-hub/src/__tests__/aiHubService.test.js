@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createAiHubApp } from '../app.js';
 import { createOpenAiCompatibleAdapter } from '../providers/openAiCompatibleAdapter.js';
+import { buildGeminiGenerateRequest } from '../providers/geminiAdapter.js';
 
 describe('ai-hub standalone service', () => {
   let server;
@@ -151,5 +152,28 @@ describe('ai-hub standalone service', () => {
     const bodyText = await res.text();
     expect(bodyText).toContain('event: delta');
     expect(bodyText).toContain('event: done');
+  });
+
+  it('routes AQ. keys to Vertex AI Express Mode and AIza keys to Google AI Studio', () => {
+    const vertexReq = buildGeminiGenerateRequest({
+      apiKey: 'AQ.test_vertex_express_key',
+      model: 'gemini-2.5-flash',
+      systemPrompt: 'sys',
+      messages: [{ role: 'user', text: 'hello' }],
+      temperature: 0.4,
+      maxTokens: 256,
+    });
+    expect(vertexReq.url).toContain('aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent');
+    expect(vertexReq.headers['x-goog-api-key']).toBe('AQ.test_vertex_express_key');
+
+    const studioReq = buildGeminiGenerateRequest({
+      apiKey: 'AIzaTestStudioKey',
+      model: 'gemini-2.5-flash',
+      systemPrompt: 'sys',
+      messages: [{ role: 'user', text: 'hello' }],
+      temperature: 0.4,
+      maxTokens: 256,
+    });
+    expect(studioReq.url).toContain('generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaTestStudioKey');
   });
 });

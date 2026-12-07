@@ -4,9 +4,19 @@ import {
   parseAndValidateSummary,
 } from '../utils/aiSchemaValidator.js';
 
-const getGeminiJsonUrl = () => {
+const buildGeminiStructuredEndpoint = (apiKey) => {
   const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const cleanKey = String(apiKey || '').trim();
+  if (cleanKey.startsWith('AQ.')) {
+    return {
+      url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+    };
+  }
+  return {
+    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`,
+    headers: { 'Content-Type': 'application/json' },
+  };
 };
 
 /**
@@ -25,16 +35,16 @@ export const callGeminiStructured = async ({
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const url = `${getGeminiJsonUrl()}?key=${encodeURIComponent(apiKey.trim())}`;
+      const endpoint = buildGeminiStructuredEndpoint(apiKey);
       const fullPrompt = `${systemInstruction}\n\n${userMessage}${
         retryHint ? `\n\n[หมายเหตุแก้ไข JSON ครั้งก่อน: ${retryHint}]` : ''
       }`;
 
-      const response = await fetch(url, {
+      const response = await fetch(endpoint.url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: endpoint.headers,
         body: JSON.stringify({
-          contents: [{ parts: [{ text: fullPrompt }] }],
+          contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
           generationConfig: {
             temperature,
             maxOutputTokens: 900,
