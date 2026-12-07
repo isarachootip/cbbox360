@@ -1,5 +1,5 @@
 /**
- * In-memory Usage & Token Metering Ledger for ai-hub.
+ * In-memory Usage & Token Metering Ledger for the AI engine.
  * Tracks per-tenant requests, fast-path hit ratio, LLM tokens, and average latency.
  */
 

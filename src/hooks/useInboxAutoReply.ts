@@ -2,7 +2,10 @@ import { CannedResponse, Conversation, Customer } from '../types';
 import { useBot } from '../context/BotContext';
 import { useToast } from '../context/ToastContext';
 import { useAutoReplyTimer } from './useAutoReplyTimer';
-import { callGemini } from '../services/geminiService';
+import { requestAiAutoReply } from '../services/aiEngineApi';
+import { buildAutoReplyHistory } from '../domain/ai/chatHistoryMapper';
+
+const MAX_CANNED_FOR_AI = 15;
 
 interface UseInboxAutoReplyParams {
   conversations: Conversation[];
@@ -42,20 +45,20 @@ export function useInboxAutoReply({
     }
 
     let replyText = '';
-    const apiKey = botSettings.geminiApiKey || '';
+    const aiInput = buildAutoReplyHistory(currentConv.messages);
 
-    if (apiKey) {
-      const aiRes = await callGemini({
-        botName: botSettings.botName || 'CusBox AI Assistant',
-        chatHistory: currentConv.messages,
-        customer: currentCustomer,
-        cannedResponses,
-        companyProfile: botSettings.companyProfile,
-        knowledgeItems: botSettings.knowledgeItems,
-        apiKey,
+    // AI reply is generated server-side (Gemini key never leaves the server)
+    if (aiInput) {
+      const aiRes = await requestAiAutoReply({
+        ...aiInput,
+        customer: { name: currentCustomer?.name, tier: currentCustomer?.tier },
+        cannedResponses: cannedResponses
+          .filter((cr) => cr.isActive)
+          .slice(0, MAX_CANNED_FOR_AI)
+          .map((cr) => ({ title: cr.title, content: cr.content.slice(0, 2000) })),
       });
-      if (aiRes.success && aiRes.text) {
-        replyText = aiRes.text;
+      if (aiRes.ok && aiRes.data) {
+        replyText = aiRes.data;
       }
     }
 

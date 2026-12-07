@@ -1,5 +1,5 @@
 /**
- * Insurance & B2B Wholesale Domain Packs for multi-business ai-hub serving.
+ * Insurance & B2B Wholesale Domain Packs for the multi-business AI engine.
  */
 
 export const insurancePack = {

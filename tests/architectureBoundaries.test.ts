@@ -124,4 +124,17 @@ describe('Phase 3 Architecture Boundaries & Zero Industry Coupling in Core', () 
 
     expect(violations).toEqual([]);
   });
+
+  it('ensures ONLY core/server/ai/geminiClient.js talks to Google Gemini endpoints (single AI entry point)', () => {
+    const scanRoots = ['src', 'server', 'core', 'modules', 'connectors'];
+    const files = scanRoots.flatMap((dir) => walkSourceFiles(path.join(ROOT, dir)));
+    const geminiEndpoint = /generativelanguage\.googleapis\.com|aiplatform\.googleapis\.com/;
+    const allowed = 'core/server/ai/geminiClient.js';
+
+    const offenders = files
+      .map((file) => path.relative(ROOT, file).replace(/\\/g, '/'))
+      .filter((rel) => rel !== allowed && geminiEndpoint.test(fs.readFileSync(path.join(ROOT, rel), 'utf8')));
+
+    expect(offenders).toEqual([]);
+  });
 });

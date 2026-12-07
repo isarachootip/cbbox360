@@ -1,5 +1,5 @@
 /**
- * Multi-Tenant In-Memory Hybrid Vector Store for ai-hub RAG.
+ * Multi-Tenant In-Memory Hybrid Vector Store for the AI engine RAG.
  * Combines Cosine Similarity (0.65) + Lexical/Trigram Keyword Overlap (0.35),
  * strictly scoped by (tenantId, packId).
  */

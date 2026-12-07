@@ -32,7 +32,7 @@ import { useCustomer } from '../context/CustomerContext';
 import { ConnectorConfig } from '../types';
 import { ThreeCxConfigPanel } from '../components/connectors/ThreeCxConfigPanel';
 import { LineDiagnosticsBar, LineLiveDiagnostics } from '../components/connectors/LineDiagnosticsBar';
-import { AiHubConnectorCard } from '../components/connectors/AiHubConnectorCard';
+import { AiEngineCard } from '../components/connectors/ai-engine/AiEngineCard';
 import { buildScreenPopUrlTemplate } from '../domain/telephony/phoneMatcher';
 
 export const ConnectorsPage: React.FC = () => {
@@ -436,7 +436,7 @@ export const ConnectorsPage: React.FC = () => {
 
         <LineDiagnosticsBar diag={lineDiag} onRefresh={loadLineStatus} />
 
-        <AiHubConnectorCard />
+        <AiEngineCard />
 
         {/* Category Filters Bar - CLEAN */}
         <div className="flex items-center justify-between bg-white rounded-card border border-border p-2.5 shadow-card">
