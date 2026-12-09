@@ -24,6 +24,8 @@ import {
 import { useBusinessTemplateState } from './BusinessTemplateContext';
 import { useCannedResponses } from './CannedResponseContext';
 import { useToast } from './ToastContext';
+import { extractLegacyGeminiKey, stripBotSettingsSecrets } from '../domain/ai/botSettingsSecrets';
+import { saveGeminiApiKey } from '../services/botSettingsApi';
 
 interface BotContextType {
   settings: BotSettings;
@@ -56,6 +58,17 @@ const loadCompanyOverrides = (): Partial<Record<BusinessTemplateId, CompanyProfi
   }
 };
 
+/** One-time migration: move a Gemini key persisted by older versions to the server, then drop it. */
+const migrateLegacyGeminiKey = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const legacyKey = saved ? extractLegacyGeminiKey(JSON.parse(saved)) : null;
+    if (legacyKey) void saveGeminiApiKey(legacyKey);
+  } catch {
+    // Ignore malformed storage
+  }
+};
+
 export const BotProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { state: templateState } = useBusinessTemplateState();
   const activeBusiness = templateState.activeTemplateId;
@@ -69,7 +82,7 @@ export const BotProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed = stripBotSettingsSecrets(JSON.parse(saved)) as Partial<BotSettings>;
         if (parsed && typeof parsed.isEnabled === 'boolean') {
           return normalizeBotSettings(parsed, allCannedResponses);
         }
@@ -81,8 +94,12 @@ export const BotProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   useEffect(() => {
+    migrateLegacyGeminiKey();
+  }, []);
+
+  useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(rawSettings));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stripBotSettingsSecrets(rawSettings)));
     } catch (e) {
       console.error('Failed to save bot settings', e);
     }
@@ -102,7 +119,7 @@ export const BotProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await fetch('/api/bot-settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(next),
+        body: JSON.stringify(stripBotSettingsSecrets(next)),
       });
     } catch {
       // Offline mode fallback

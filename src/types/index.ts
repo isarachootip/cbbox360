@@ -520,7 +520,7 @@ export interface BotSettings {
   humanHandoffKeywords: string[];
   handoffMessage: string;
   fallbackMessage?: string;
-  geminiApiKey?: string;
+  // NOTE: the Gemini API key is server-only (write-only via /api/bot-settings); never stored client-side.
   companyName?: string;
   companyProfile?: import('./knowledge').CompanyProfile;
   knowledgeItems?: import('./knowledge').KnowledgeItem[];

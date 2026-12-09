@@ -38,7 +38,6 @@ export const initialBotSettings: BotSettings = {
     'ระบบได้ส่งเรื่องให้เจ้าหน้าที่ฝ่ายบริการลูกค้าเรียบร้อยแล้วค่ะ เจ้าหน้าที่จะเข้ามาตอบกลับแชทนี้โดยเร็วที่สุดนะคะ กรุณารอสักครู่ค่ะ 👩‍💼',
   fallbackMessage:
     'ขออภัยในความล่าช้าค่ะคุณลูกค้า 🙏 เจ้าหน้าที่ฝ่ายบริการลูกค้าได้รับข้อความแล้วและกำลังเร่งเข้ามาดูแลให้นะคะ มีเรื่องใดสอบถามเพิ่มเติมแจ้งไว้ได้เลยค่ะ',
-  geminiApiKey: '',
   companyName: 'CusBox360',
   companyProfile: defaultCompanyProfile,
   knowledgeItems: defaultKnowledgeItems,

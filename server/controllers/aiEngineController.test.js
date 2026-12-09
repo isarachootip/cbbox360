@@ -26,12 +26,18 @@ describe('aiEngineController', () => {
     });
   });
 
-  it('GET /status returns gateway status', async () => {
+  it('GET /status returns gateway status plus masked key source (never the raw key)', async () => {
     vi.spyOn(aiGateway, 'getStatus').mockResolvedValueOnce({ provider: 'gemini', configured: true });
+    await updateBotSettings({ geminiApiKey: 'AIzaSySecret7777' });
     const res = mockRes();
     await getAiStatus({}, res);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ provider: 'gemini', configured: true });
+    expect(res.json).toHaveBeenCalledWith({
+      provider: 'gemini',
+      configured: true,
+      keySource: 'bot_settings',
+      keyHint: '••••7777',
+    });
   });
 
   it('POST /test-chat rejects empty messages with 400', async () => {

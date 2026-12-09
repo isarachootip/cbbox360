@@ -137,4 +137,19 @@ describe('Phase 3 Architecture Boundaries & Zero Industry Coupling in Core', () 
 
     expect(offenders).toEqual([]);
   });
+
+  it('ensures the browser never holds the Gemini API key (src/ must not read or store geminiApiKey)', () => {
+    const allowed = new Set(['src/domain/ai/botSettingsSecrets.ts', 'src/services/botSettingsApi.ts']);
+    const offenders = walkSourceFiles(path.join(ROOT, 'src'))
+      .map((file) => path.relative(ROOT, file).replace(/\\/g, '/'))
+      .filter((rel) => !allowed.has(rel))
+      .filter((rel) =>
+        fs
+          .readFileSync(path.join(ROOT, rel), 'utf8')
+          .split(/\r?\n/)
+          .some((line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && /geminiApiKey\b/.test(line))
+      );
+
+    expect(offenders).toEqual([]);
+  });
 });

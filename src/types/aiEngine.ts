@@ -32,6 +32,8 @@ export const aiEngineStatusSchema = z.object({
     totalTokens: z.number(),
     avgLatencyMs: z.number(),
   }),
+  keySource: z.enum(['bot_settings', 'env', 'none']).optional(),
+  keyHint: z.string().nullable().optional(),
 });
 export type AiEngineStatus = z.infer<typeof aiEngineStatusSchema>;
 

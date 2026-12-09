@@ -4,6 +4,7 @@
  */
 import { aiGateway } from '../services/aiGateway.js';
 import { getBotSettings } from '../services/botSettingsStore.js';
+import { describeGeminiKey } from '../services/botSettingsSecrets.js';
 import {
   autoReplyBodySchema,
   knowledgeIngestBodySchema,
@@ -26,7 +27,8 @@ const groundingFromSettings = () => {
   };
 };
 
-export const getAiStatus = async (_req, res) => res.status(200).json(await aiGateway.getStatus());
+export const getAiStatus = async (_req, res) =>
+  res.status(200).json({ ...(await aiGateway.getStatus()), ...describeGeminiKey(getBotSettings()) });
 
 export const postTestChat = async (req, res) => {
   const parsed = testChatBodySchema.safeParse(req.body ?? {});
