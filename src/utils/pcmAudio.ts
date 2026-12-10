@@ -86,6 +86,23 @@ export class PcmPlaybackQueue {
     return this.ctx;
   }
 
+  /** Must be called synchronously inside a user gesture (click/touch) to unlock browser autoplay. */
+  unlock(): void {
+    const ctx = this.ensureContext();
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
+    try {
+      const silent = ctx.createBuffer(1, 1, 24000);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Ignore unlock errors
+    }
+  }
+
   enqueueBase64Pcm(base64: string): void {
     const samples = base64Pcm24kToFloat32(base64);
     if (samples.length === 0) return;

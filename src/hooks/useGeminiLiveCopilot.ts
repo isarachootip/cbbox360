@@ -81,7 +81,7 @@ export const useGeminiLiveCopilot = (currentPath: string) => {
     if (sc.inputTranscription?.text) upsertStreamingTranscript('user', sc.inputTranscription.text);
     if (sc.outputTranscription?.text) upsertStreamingTranscript('assistant', sc.outputTranscription.text);
     for (const part of sc.modelTurn?.parts || []) {
-      if (part.inlineData?.data && part.inlineData.mimeType?.startsWith('audio/pcm')) {
+      if (part.inlineData?.data && (!part.inlineData.mimeType || part.inlineData.mimeType.startsWith('audio/'))) {
         playbackRef.current?.enqueueBase64Pcm(part.inlineData.data);
       }
     }
@@ -98,6 +98,14 @@ export const useGeminiLiveCopilot = (currentPath: string) => {
     setErrorText(null);
     setStatus('connecting');
 
+    // Create & unlock AudioContext synchronously inside the user gesture before awaiting network
+    if (!playbackRef.current) {
+      playbackRef.current = new PcmPlaybackQueue((speaking) => {
+        setStatus((curr) => (curr === 'idle' || curr === 'error' ? curr : speaking ? 'speaking' : 'listening'));
+      });
+    }
+    playbackRef.current.unlock();
+
     const tokenRes = await requestCopilotVoiceSession(currentPath);
     if (!tokenRes.ok) {
       const friendly =
@@ -113,9 +121,6 @@ export const useGeminiLiveCopilot = (currentPath: string) => {
     try {
       const { token, model, apiVersion, sessionLimitSeconds } = tokenRes.data;
       setRemainingSeconds(sessionLimitSeconds);
-      playbackRef.current = new PcmPlaybackQueue((speaking) => {
-        setStatus((curr) => (curr === 'idle' || curr === 'error' ? curr : speaking ? 'speaking' : 'listening'));
-      });
 
       const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion } });
       const session = await ai.live.connect({
@@ -156,6 +161,12 @@ export const useGeminiLiveCopilot = (currentPath: string) => {
 
       setStatus('listening');
       appendMessage('system', 'เชื่อมต่อสายคุยสดกับ CB360 Copilot แล้ว พูดหรือพิมพ์ถามงานได้เลยครับ');
+      if (withMic) {
+        session.sendClientContent({
+          turns: [{ role: 'user', parts: [{ text: 'เริ่มสายคุยเสียงแล้ว ทักทายผู้ใช้งานด้วยเสียงสั้นๆ 1 ประโยคครับ' }] }],
+          turnComplete: true,
+        });
+      }
       return true;
     } catch (err) {
       cleanupResources('connect_error');
@@ -178,8 +189,16 @@ export const useGeminiLiveCopilot = (currentPath: string) => {
   }, [appendMessage, startCall]);
 
   const setPttActive = useCallback((active: boolean) => {
-    if (active) playbackRef.current?.interrupt();
+    const wasActive = pttRef.current;
+    pttRef.current = active;
     setIsPttPressed(active);
+    if (active) {
+      playbackRef.current?.unlock();
+      playbackRef.current?.interrupt();
+    } else if (wasActive && micModeRef.current === 'PTT') {
+      // Signal end-of-speech to Gemini Live VAD immediately upon PTT release
+      sessionRef.current?.sendRealtimeInput({ audioStreamEnd: true });
+    }
   }, []);
 
   const reconnect = useCallback(async () => {
