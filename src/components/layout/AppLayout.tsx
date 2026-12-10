@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { SupervisorAlertBanner } from '../telephony/SupervisorAlertBanner';
 import { GlobalActiveCallBar } from '../telephony/GlobalActiveCallBar';
+import { CopilotFloatingWidget } from '../copilot/CopilotFloatingWidget';
 
 export const AppLayout: React.FC = () => {
   return (
@@ -16,6 +17,9 @@ export const AppLayout: React.FC = () => {
         <GlobalActiveCallBar />
         <Outlet />
       </main>
+
+      {/* Persistent CB360 Floating AI Voice & Chat Copilot */}
+      <CopilotFloatingWidget />
     </div>
   );
 };

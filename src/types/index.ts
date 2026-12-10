@@ -526,6 +526,7 @@ export interface BotSettings {
   knowledgeItems?: import('./knowledge').KnowledgeItem[];
   aiSuggestReplyEnabled?: boolean;
   aiSummaryEnabled?: boolean;
+  aiCopilotWidgetEnabled?: boolean;
   pauseBotOnAgentReply?: boolean;
   autoReplyTimeoutSeconds?: number;
   pbxConfig?: import('./telephony').PbxClickToCallConfig;

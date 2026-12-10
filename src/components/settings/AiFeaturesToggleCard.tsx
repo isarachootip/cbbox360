@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, FileText, Building2 } from 'lucide-react';
+import { Sparkles, FileText, Building2, Mic } from 'lucide-react';
 import { useBot } from '../../context/BotContext';
 
 export const AiFeaturesToggleCard: React.FC = () => {
@@ -7,6 +7,7 @@ export const AiFeaturesToggleCard: React.FC = () => {
 
   const suggestReplyEnabled = settings.aiSuggestReplyEnabled !== false;
   const summaryEnabled = settings.aiSummaryEnabled !== false;
+  const copilotWidgetEnabled = settings.aiCopilotWidgetEnabled !== false;
   const companyName = settings.companyProfile?.companyName || settings.companyName || 'CusBox360';
 
   return (
@@ -39,7 +40,7 @@ export const AiFeaturesToggleCard: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Toggle 1: Suggested Reply */}
         <div className="p-3.5 rounded-xl bg-bg-subtle border border-border flex items-start justify-between gap-3">
           <div className="space-y-1">
@@ -121,6 +122,49 @@ export const AiFeaturesToggleCard: React.FC = () => {
             <span
               className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
                 summaryEnabled ? 'translate-x-4' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Toggle 3: Floating AI Voice & Chat Copilot */}
+        <div className="p-3.5 rounded-xl bg-bg-subtle border border-border flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Mic className="w-4 h-4 text-brand" />
+              <span className="font-bold text-xs text-text-primary">
+                3. ผู้ช่วย AI ลอยมุมขวาล่าง (Voice &amp; Chat Copilot)
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                  copilotWidgetEnabled ? 'text-emerald-600' : 'text-slate-500'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    copilotWidgetEnabled ? 'bg-emerald-500' : 'bg-slate-400'
+                  }`}
+                />
+                <span>{copilotWidgetEnabled ? 'Active' : 'Inactive'}</span>
+              </span>
+            </div>
+            <p className="text-[11px] text-text-secondary leading-relaxed">
+              แสดงปุ่มผู้ช่วย AI ลอยมุมขวาล่างทุกหน้า รองรับคุยเสียงสดผ่าน Gemini Live (PTT/AUTO) และแชทค้นหาฐานความรู้
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={copilotWidgetEnabled}
+            onClick={() => updateSettings({ aiCopilotWidgetEnabled: !copilotWidgetEnabled })}
+            className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+              copilotWidgetEnabled ? 'bg-brand' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                copilotWidgetEnabled ? 'translate-x-4' : 'translate-x-0'
               }`}
             />
           </button>
